@@ -58,7 +58,7 @@ modelingData     <- allCandidateData[, !(names(allCandidateData) %in% drops)]
 
 # Variable treatment plan
 plan          <- designTreatmentsC(modelingData,
-                                   setdiff(names(modelingData), 'Hired'),
+                                   names(modelingData),
                                    'Hired',
                                    'Yes')
 preparedTrain <- prepare(plan, modelingData)
