@@ -37,19 +37,6 @@ The scripts read data from the GitHub raw URLs, so they run without cloning the 
 | `addLowPrice(cardDF, discount)` | Adds a low price when a list only has market prices |
 | `openSlot(cardDF, slotOdds)`, `openPlayBooster(cardDF, odds)` | Build a 2026 Play Booster slot by slot from the odds file |
 
-## Results from the KEY (100 simulated boxes each)
-
-| | Guilds of Ravnica, 2018 | Reality Fracture, 2026 |
-|---|---|---|
-| Packs per box | 36 | 30 |
-| Box cost | $79.50 paid | about $100 estimated wholesale |
-| Mean net revenue per box | $93 | $68 |
-| Share of boxes that lose money | 30% | 86% |
-| Max bid for an 80% chance of profit | $74 | $43 |
-| Profit on 100 boxes, opened | +$1,341 | -$3,182 |
-
-At market value a Reality Fracture box holds about $161 in cards, but most of that sits in cards under $1 that sell as bulk. Selling the 30 packs one at a time at $5.23 is the better 2026 strategy. A simulated pack has a mean market value of $5.10, a median of $3.59, and about 1 in 4 packs is worth more than the pack price.
-
 ## Assumptions to discuss
 - Sale prices are drawn between the low and market price, most often near market. Reality Fracture only has market prices, so the low price is market less 25% (`addLowPrice()`).
 - Cards under $1 sell as bulk at $5 per 1,000; the marketplace keeps 15% of each sale.
