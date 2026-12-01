@@ -14,12 +14,11 @@ library(MLmetrics)
 
 # Custom function: share of each group predicted to be admitted, relative to the base group
 demParity <- function(preds, group, positive = '1', base = 'Male'){
-  admitRate <- tapply(preds == positive, group, mean)
-  parity    <- admitRate / admitRate[base]
-  parityDF  <- data.frame(group     = names(admitRate),
-                          admitRate = round(admitRate, 3),
-                          parity    = round(parity, 2),
-                          row.names = NULL)
+  admitDF   <- data.frame(admitRate = preds == positive, group = group)
+  parityDF  <- aggregate(admitRate ~ group, data = admitDF, FUN = mean) # share of each group predicted admitted (T = 1, F = 0)
+  parityDF$parity    <- parityDF$admitRate / parityDF$admitRate[parityDF$group == base]
+  parityDF$admitRate <- round(parityDF$admitRate, 3)
+  parityDF$parity    <- round(parityDF$parity, 2)
   return(parityDF)
 }
 
