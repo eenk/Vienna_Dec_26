@@ -81,7 +81,9 @@ trainPreds <- predict(candidateFit,
 table(trainPreds, trainCandidates$Hired)
 Accuracy(trainPreds, trainCandidates$Hired)
 
-# A DALEX explainer wraps any model in a standard object for fairness checks
+# DALEX stands for moDel Agnostic Language for Exploration and eXplanation
+# An explainer object wraps any model (glmnet, random forest, etc.) with its data, actuals and predict function
+# so fairness and explanation tools can treat every model the same way
 explainer <- explain(candidateFit,
                      data             = as.matrix(preparedTrain),
                      y                = ifelse(trainCandidates$Hired == 'Yes', 1, 0),
@@ -114,7 +116,10 @@ genderTerms <- subset(genderTerms, genderTerms$value != 0 & genderTerms$term != 
 genderTerms <- genderTerms[order(genderTerms$value, decreasing = T), ]
 head(genderTerms, 15)
 
-# Repeat for age; the level order makes positive values point to "40 and Over"
+# Repeat for age
+# R puts factor levels in alphabetical order, i.e. "40 and Over" before "Under 40"
+# Therefore the GLM predicts the 2nd level, so positive terms would point to "Under 40"
+# Setting the levels puts "40 and Over" 2nd, so the top terms are proxies for older applicants
 ageFit <- cv.glmnet(as.matrix(preparedTrain),
                     y         = factor(trainCandidates$AgeBracket, levels = c('Under 40', '40 and Over')),
                     alpha     = 0.9,
