@@ -1,0 +1,2340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Agentic-SWOT — agent orchestration playground</title>
+<style>
+  /* ---- dark neon system ----------------------------------------------
+     Neutral near-black canvas with a bright per-agent neon palette so
+     each worker reads as its own color across the whole UI. */
+  :root {
+    --fs:        1;         /* text-size multiplier, driven by the A-/A+ control */
+    --bg:        #08090a;   /* page canvas */
+    --panel:     #0c0c11;   /* pane · neutral dark */
+    --card:      #131316;   /* card surface */
+    --card-2:    #1a1a1e;   /* inset (inputs) */
+    --border:    rgba(255,255,255,.08);
+    --border-hi: rgba(255,255,255,.16);
+    --fg:        #e6e6ea;
+    --fg-dim:    #9a9aa4;
+    --fg-faint:  #63636d;
+
+    --slime:     #bf5af2;   /* primary accent · bright purple */
+    --slime-dim: #9a3fd4;   /* darker purple */
+    --slime-hi:  #d18cf7;   /* lighter purple · hover */
+    --ok:        #35e07a;   /* ready indicator · bright green (on-dark) */
+
+    /* agent palette — one vivid neon hue per worker */
+    --orch:  #bf5af2;       /* orchestrator  · bright purple */
+    --resp:  #22d3ee;       /* researcher    · cyan          */
+    --data:  #bada55;       /* data connector· bada55 lime   */
+    --coder: #ffd400;       /* coder         · bright yellow */
+    --image: #ff00e5;       /* image         · magenta       */
+    --critic:#ff5c00;       /* critic        · bright orange */
+    --voice: #ff2d78;       /* brand voice   · hot pink      */
+    --visual:#818cf8;       /* brand visual identity · indigo */
+    --qa:    #34d399;       /* code QA       · emerald       */
+
+    --radius: 7px;
+    --sans: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo, Consolas, monospace;
+  }
+
+  /* Light, high-contrast theme (opt-in). Overrides the variables only; the whole
+     UI is variable-driven, so near-black text on white with darkened accents
+     keeps the agent color coding legible while meeting contrast needs. */
+  :root[data-theme="light"] {
+    --bg:        #ffffff;
+    --panel:     #f3f4f6;
+    --card:      #ffffff;
+    --card-2:    #eef0f3;
+    --border:    rgba(0,0,0,.16);
+    --border-hi: rgba(0,0,0,.30);
+    --fg:        #0b0c0f;
+    --fg-dim:    #3a3d44;
+    --fg-faint:  #64686f;
+
+    --slime:     #7c22c9;
+    --slime-dim: #5f1a9c;
+    --slime-hi:  #6b1fb0;
+    --ok:        #0a8f3c;
+
+    --orch:  #7c22c9;
+    --resp:  #0b6f80;
+    --data:  #4d7c0f;
+    --coder: #9a6700;
+    --image: #b3007a;
+    --critic:#c2410c;
+    --voice: #be123c;
+    --visual:#4338ca;
+    --qa:    #047857;
+  }
+
+  /* header controls: font stepper + theme toggle */
+  .hctl { display: flex; align-items: center; gap: 6px; margin-right: 10px; }
+  .hbtn {
+    background: transparent; border: 1px solid var(--border-hi); border-radius: 6px;
+    color: var(--fg-dim); font-family: var(--sans); font-size: calc(11px * var(--fs)); font-weight: 600;
+    padding: 4px 9px; cursor: pointer; transition: color .12s, border-color .12s, background .12s;
+  }
+  .hbtn:hover { color: var(--fg); border-color: var(--slime); }
+
+  /* custom-voice "include in image" toggle */
+  .brandimg-row { display: flex; align-items: center; gap: 6px; margin: 6px 0 2px; }
+  .brandimg-chk { display: flex; align-items: center; gap: 6px; font-size: calc(11px * var(--fs)); color: var(--fg-dim); cursor: pointer; }
+  .brandimg-info {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border-hi);
+    color: var(--fg-faint); font-size: calc(10px * var(--fs)); font-weight: 700; cursor: help; flex: none;
+  }
+  /* info icon in a card head: the card's description on hover */
+  .hint-i {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 15px; height: 15px; border-radius: 50%; border: 1px solid var(--border-hi);
+    color: var(--fg-faint); font-size: calc(10px * var(--fs)); font-weight: 700; font-style: normal;
+    cursor: help; flex: none; margin-left: 4px;
+  }
+  .hint-i:hover { color: var(--fg); border-color: var(--slime); }
+  /* image cache indicator: green when an image is saved, red when not */
+  .cachedot { width: 8px; height: 8px; border-radius: 50%; background: var(--fg-faint); flex: none; }
+  .cachedot.on  { background: var(--ok); }
+  .cachedot.off { background: #ef4444; }
+
+  /* custom tooltip (native title tooltips are unreliable, so we render our own) */
+  .tip {
+    position: fixed; z-index: 2000; max-width: 300px; display: none;
+    background: #14161c; color: #e6e6ea; border: 1px solid var(--border-hi);
+    border-radius: 6px; padding: 8px 10px; font-size: calc(11.5px * var(--fs)); line-height: 1.45;
+    font-family: var(--sans); box-shadow: 0 6px 24px rgba(0,0,0,.45); pointer-events: none;
+  }
+
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: calc(13px * var(--fs));
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  ::selection { background: var(--slime); color: #08080a; }
+  a { color: var(--slime); }
+
+  /* scrollbars */
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.2); }
+
+  /* ---- top bar -------------------------------------------------------- */
+  header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 11px 16px;
+    border-bottom: 2px solid var(--slime);
+    background: linear-gradient(180deg, color-mix(in srgb, var(--slime) 16%, var(--panel)), var(--panel));
+  }
+  header .logo {
+    display: flex; align-items: center; gap: 9px;
+    color: var(--fg); font-weight: 500; font-family: var(--mono); font-size: calc(13px * var(--fs));
+  }
+  header .logo .u { color: var(--slime); }
+  header .logo .a { color: var(--ok); }
+  header .logo::before {
+    content: ""; width: 14px; height: 14px; border-radius: 4px;
+    background: linear-gradient(135deg, var(--slime) 55%, var(--ok) 55%);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--slime) 16%, transparent);
+  }
+  header .sub { color: var(--fg-faint); font-size: calc(12px * var(--fs)); }
+  header .spacer { flex: 1; }
+  header .hint { color: var(--fg-faint); font-size: calc(11px * var(--fs)); }
+
+  /* header left cluster — sized to the setup pane so the toggle
+     lands on the vertical divider */
+  .hleft { display: flex; align-items: center; gap: 10px; width: 424px; flex: none; }
+  .hleft .navtoggle { margin-left: auto; }
+
+  /* nav / collapse toggle — bright lime so it stands out */
+  .navtoggle {
+    display: flex; align-items: center; justify-content: center;
+    width: 28px; height: 28px; padding: 0; flex: none;
+    background: var(--slime); color: #08080a;
+    border: none; border-radius: 6px; cursor: pointer;
+    font-size: calc(13px * var(--fs)); font-weight: 600; transition: background .12s;
+  }
+  .navtoggle:hover { background: var(--slime-hi); }
+
+  /* ---- layout --------------------------------------------------------- */
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 440px) minmax(0, 1fr);
+    gap: 1px;
+    background: var(--border);
+    height: calc(100vh - 45px);
+    transition: grid-template-columns .22s ease, gap .22s ease;
+  }
+  .pane { background: var(--bg); overflow-y: auto; padding: 16px; }
+  #canvas { overflow-x: hidden; transition: opacity .15s ease; }
+
+  /* focus mode: setup panel collapsed, chat runs the show */
+  body.canvas-collapsed main { grid-template-columns: 0 minmax(0, 1fr); gap: 0; }
+  body.canvas-collapsed #canvas { opacity: 0; pointer-events: none; }
+
+  /* small screens (e.g. a 10-inch secondary monitor): give the chat more room */
+  @media (max-width: 1024px) {
+    main { grid-template-columns: minmax(0, 320px) minmax(0, 1fr); }
+  }
+  @media (max-width: 720px) {
+    main { grid-template-columns: minmax(0, 240px) minmax(0, 1fr); }
+    .hleft { width: auto; }
+  }
+
+  .pane-label {
+    display: flex; align-items: center; gap: 7px;
+    font-size: calc(11px * var(--fs)); text-transform: uppercase; letter-spacing: .1em;
+    color: var(--fg-faint); margin: 0 0 14px;
+  }
+  .pane-label .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--slime); }
+
+  /* ---- agent cards — full colored edge, no left bar ------------------- */
+  .card {
+    background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--acc, #fff) 34%, var(--border));
+    border-radius: var(--radius);
+    margin-bottom: 11px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.02);
+    transition: border-color .15s;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--acc, #fff) 60%, transparent); }
+  .card > .head {
+    display: flex; align-items: center; gap: 8px;
+    padding: 10px 12px; cursor: pointer; user-select: none;
+  }
+  .card .tag {
+    font-size: calc(10px * var(--fs)); font-weight: 500; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--acc, var(--fg));
+  }
+  .card .role { color: var(--fg-faint); font-size: calc(11px * var(--fs)); }
+  .card .head .spacer { flex: 1; }
+  .card .status {
+    width: 7px; height: 7px; border-radius: 50%;
+    background: var(--fg-faint); flex: none;
+  }
+  .card .status.ok  { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+  .card .caret { color: var(--fg-faint); font-size: calc(11px * var(--fs)); transition: transform .15s; }
+  .card.collapsed .caret { transform: rotate(-90deg); }
+  .card.collapsed > .body { display: none; }
+  .card > .body { padding: 0 12px 12px; }
+
+  label.fld { display: block; font-size: calc(11px * var(--fs)); color: var(--fg-dim); margin: 9px 0 5px; }
+
+  input, textarea, select {
+    width: 100%;
+    background: var(--card-2);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 9px;
+    font-family: var(--mono);
+    font-size: calc(12px * var(--fs));
+    resize: vertical;
+    transition: border-color .12s, box-shadow .12s;
+  }
+  input::placeholder, textarea::placeholder { color: var(--fg-faint); }
+  input:hover, textarea:hover, select:hover { border-color: var(--border-hi); }
+  input:focus, textarea:focus, select:focus {
+    outline: none; border-color: var(--slime);
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--slime) 16%, transparent);
+  }
+  textarea { min-height: 60px; line-height: 1.55; }
+
+  /* "enlarge" affordance under each prompt textarea + the shared editor modal */
+  .expand-btn {
+    display: inline-block; margin-top: 4px; background: transparent; border: none;
+    color: var(--fg-faint); font-size: calc(10.5px * var(--fs)); font-family: var(--sans); cursor: pointer; padding: 2px 0;
+  }
+  .expand-btn:hover { color: var(--slime); }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,.6); z-index: 1000;
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .modal-backdrop[hidden] { display: none; }
+  .modal-panel {
+    background: var(--card); border: 1px solid var(--border-hi); border-radius: var(--radius);
+    width: min(820px, 100%); max-height: 88vh; display: flex; flex-direction: column;
+    box-shadow: 0 12px 48px rgba(0,0,0,.5);
+  }
+  .modal-head { display: flex; align-items: center; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--border); }
+  .modal-title { font-size: calc(13px * var(--fs)); font-weight: 600; color: var(--fg); }
+  .modal-x { margin-left: auto; background: transparent; border: none; color: var(--fg-dim); font-size: calc(15px * var(--fs)); cursor: pointer; line-height: 1; }
+  .modal-x:hover { color: var(--fg); }
+  .modal-panel textarea {
+    flex: 1; min-height: 52vh; margin: 0; border: none; border-radius: 0; resize: none; outline: none;
+    background: var(--card); color: var(--fg); font-family: var(--mono); font-size: calc(13px * var(--fs)); line-height: 1.5; padding: 16px;
+  }
+  .modal-panel textarea:focus { box-shadow: none; }
+  .modal-foot { display: flex; justify-content: flex-end; padding: 12px 16px; border-top: 1px solid var(--border); }
+
+  /* checkboxes are not full-width text fields */
+  input[type="checkbox"] {
+    width: auto; height: auto; padding: 0; margin: 0; flex: none;
+    accent-color: var(--slime); cursor: pointer;
+  }
+  input[type="checkbox"]:focus { box-shadow: none; }
+
+  /* fixed / read-only fields (e.g. the image model) */
+  input[readonly] { color: var(--fg-dim); cursor: default; background: var(--bg); }
+  input[readonly]:hover, input[readonly]:focus { border-color: var(--border); box-shadow: none; }
+  .fixed-tag {
+    font-size: calc(9px * var(--fs)); text-transform: uppercase; letter-spacing: .08em; color: var(--fg-faint);
+    border: 1px solid var(--border); border-radius: 4px; padding: 1px 5px; margin-left: 6px;
+  }
+
+  /* connector box — wire worker agents to the orchestrator */
+  .conn { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: calc(12px * var(--fs)); color: var(--fg); cursor: pointer; }
+  .conn .swatch { width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--fg-faint)); flex: none; }
+  .conn .r { color: var(--fg-faint); font-size: calc(11px * var(--fs)); margin-left: auto; }
+  .conn-note { font-size: calc(10.5px * var(--fs)); color: var(--fg-faint); margin-top: 8px; line-height: 1.55; }
+
+  .adv-toggle {
+    margin-top: 10px; font-size: calc(11px * var(--fs)); color: var(--fg-faint);
+    cursor: pointer; user-select: none;
+  }
+  .adv-toggle:hover { color: var(--slime); }
+  .adv { display: none; margin-top: 8px; padding-top: 10px; border-top: 1px solid var(--border); }
+  .adv.open { display: block; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; }
+  .range-out { color: var(--slime); font-size: calc(11px * var(--fs)); font-family: var(--mono); }
+
+  /* run button */
+  .runbar { position: sticky; bottom: 0; padding-top: 12px; }
+  button.run {
+    width: 100%;
+    background: var(--slime); color: #08080a;
+    border: none; border-radius: 6px;
+    padding: 11px; font-family: var(--sans); font-size: calc(13px * var(--fs)); font-weight: 500;
+    letter-spacing: .01em; cursor: pointer; transition: background .12s;
+  }
+  button.run:hover { background: var(--slime-hi); }
+  button.run:disabled { background: var(--card-2); color: var(--fg-faint); cursor: not-allowed; }
+
+  /* save / lock agentic setup */
+  .savebar { padding-top: 12px; background: var(--bg); }
+  button.save {
+    width: 100%; background: var(--slime); color: #08080a; border: 1px solid transparent;
+    border-radius: 6px; padding: 11px; font-family: var(--sans); font-size: calc(13px * var(--fs)); font-weight: 500;
+    cursor: pointer; transition: background .12s, color .12s, border-color .12s;
+  }
+  button.save:hover { background: var(--slime-hi); }
+  button.save.saved { background: var(--card-2); color: var(--ok); border-color: color-mix(in srgb, var(--ok) 45%, transparent); }
+  .save-note { font-size: calc(10.5px * var(--fs)); color: var(--fg-faint); text-align: center; margin-top: 7px; }
+  .save-note.dirty { color: var(--slime); }
+
+  /* inline agent hint (e.g. orchestrator JSON nudge) */
+  .agent-hint { font-size: calc(10.5px * var(--fs)); color: var(--fg-faint); margin-top: 7px; line-height: 1.55; }
+  .agent-hint b { color: var(--fg); font-weight: 500; }
+  .agent-hint code { font-size: calc(10px * var(--fs)); }
+
+  /* informational callout (e.g. Human Review Surface) */
+  .callout { background: var(--card-2); border: 1px solid color-mix(in srgb, var(--slime) 30%, var(--border)); border-radius: 6px; padding: 9px 11px; margin-bottom: 11px; }
+  .callout h5 { margin: 0 0 4px; font-size: calc(11px * var(--fs)); font-weight: 500; color: var(--slime); letter-spacing: .02em; display: flex; align-items: center; gap: 6px; }
+  .callout p { margin: 0; font-size: calc(11px * var(--fs)); color: var(--fg-dim); line-height: 1.6; }
+  .callout p b { color: var(--fg); font-weight: 500; }
+
+  /* ---- chat / trace --------------------------------------------------- */
+  #trace { display: flex; flex-direction: column; gap: 11px; padding-bottom: 12px; }
+
+  .msg.user {
+    align-self: flex-end; max-width: 82%;
+    background: var(--card-2); border: 1px solid var(--border);
+    border-radius: 10px 10px 4px 10px; padding: 9px 12px; color: var(--fg);
+  }
+
+  .block {
+    background: var(--card);
+    border: 1px solid color-mix(in srgb, var(--acc, #fff) 32%, var(--border));
+    border-radius: var(--radius);
+    padding: 11px 13px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.4), inset 0 1px 0 rgba(255,255,255,.02);
+  }
+  .block .bhead {
+    display: flex; align-items: center; gap: 7px;
+    font-size: calc(10px * var(--fs)); font-weight: 500; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--acc); margin-bottom: 7px;
+  }
+  .block .bhead .badge {
+    color: var(--fg-faint); font-weight: 400; letter-spacing: 0; text-transform: none; font-family: var(--mono);
+  }
+  .block .bhead .spin { margin-left: auto; }
+  .block .content { white-space: pre-wrap; color: var(--fg); font-size: calc(12.5px * var(--fs)); line-height: 1.62; }
+  .block .content.dim { color: var(--fg-dim); }
+  img.genimg { display: block; max-width: 100%; border-radius: 8px; margin-top: 9px; border: 1px solid var(--border); }
+
+  /* copyable code blocks in agent output */
+  .codebox { margin: 9px 0; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
+  .codebar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 6px; padding: 5px 8px; background: var(--card-2); border-bottom: 1px solid var(--border); }
+  .codelang { flex: none; font-size: calc(10px * var(--fs)); text-transform: uppercase; letter-spacing: .08em; color: var(--fg-faint); font-family: var(--mono); }
+  .codecopy { flex: none; display: flex; align-items: center; gap: 5px; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--fg-dim); font-size: calc(10px * var(--fs)); padding: 3px 8px; cursor: pointer; font-family: var(--sans); transition: color .12s, border-color .12s; }
+  .codecopy:hover { color: var(--slime); border-color: color-mix(in srgb, var(--slime) 55%, transparent); }
+  /* group the code-box controls on the right so they stay together */
+  .codebtns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  /* download + open button, coder-yellow accent, matches the copy button */
+  .codedl { flex: none; display: flex; align-items: center; gap: 5px; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--fg-dim); font-size: calc(10px * var(--fs)); padding: 3px 8px; cursor: pointer; font-family: var(--sans); transition: color .12s, border-color .12s; }
+  .codedl:hover { color: var(--coder); border-color: color-mix(in srgb, var(--coder) 55%, transparent); }
+  .codebox pre { margin: 0; padding: 10px; background: #060608; font-family: var(--mono); font-size: calc(11px * var(--fs)); line-height: 1.5; color: var(--fg); overflow-x: auto; max-height: 340px; }
+  .codebox pre[hidden] { display: none; }
+
+  /* code / preview toggle for HTML output */
+  .codetoggle { flex: none; display: flex; border: 1px solid var(--border); border-radius: 5px; overflow: hidden; }
+  .codetoggle button {
+    background: transparent; border: none; color: var(--fg-faint);
+    font-size: calc(10px * var(--fs)); text-transform: uppercase; letter-spacing: .06em;
+    padding: 3px 10px; cursor: pointer; font-family: var(--sans); transition: background .12s, color .12s;
+  }
+  .codetoggle button + button { border-left: 1px solid var(--border); }
+  .codetoggle button:hover { color: var(--fg); }
+  .codetoggle button.active { background: var(--slime); color: #08080a; }
+  /* rendered HTML preview — white canvas so pages show as authored */
+  .codepreview { display: block; width: 100%; height: 360px; border: 0; background: #fff; }
+  .codepreview[hidden] { display: none; }
+
+  /* memory indicator */
+  .memchip { display: flex; align-items: center; gap: 6px; font-size: calc(10.5px * var(--fs)); color: var(--fg-faint); margin-top: 10px; }
+  .memchip[hidden] { display: none; }
+
+  .planlist { list-style: none; margin: 0; padding: 0; font-size: calc(12px * var(--fs)); }
+  .planlist li { padding: 2px 0; color: var(--fg-dim); }
+  .planlist li .mk { color: var(--fg-faint); }
+  .planlist li.done .mk { color: var(--ok); }
+  .planlist li.active { color: var(--fg); }
+
+  /* the two source blocks side by side */
+  .sources { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+
+  /* final SWOT quadrants */
+  .swot { display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin-top: 9px; }
+  .quad { border: 1px solid var(--border); border-radius: 6px; padding: 9px; background: var(--card-2); }
+  .quad h4 { margin: 0 0 5px; font-size: calc(10px * var(--fs)); letter-spacing: .09em; text-transform: uppercase; font-weight: 500; }
+  .quad.s h4, .quad.w h4 { color: var(--data); }
+  .quad.o h4, .quad.t h4 { color: var(--resp); }
+  .quad ul { margin: 0; padding-left: 15px; color: var(--fg); font-size: calc(11.5px * var(--fs)); line-height: 1.55; }
+
+  /* researcher citations */
+  .cites { margin-top: 9px; border-top: 1px solid var(--border); padding-top: 8px; }
+  .cites-h { font-size: calc(10px * var(--fs)); text-transform: uppercase; letter-spacing: .09em; color: var(--resp); margin-bottom: 5px; }
+  a.cite {
+    display: block; font-size: calc(11px * var(--fs)); color: var(--fg-dim); text-decoration: none;
+    padding: 2px 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  a.cite:hover { color: var(--slime); }
+  a.cite .n { color: var(--resp); margin-right: 4px; font-family: var(--mono); }
+
+  /* data-connector dynamic URL rows */
+  .url-row { display: flex; gap: 6px; margin-bottom: 6px; }
+  .url-row input { flex: 1; }
+  button.url-x {
+    flex: none; width: 34px; background: var(--card-2); color: var(--fg-faint);
+    border: 1px solid var(--border); border-radius: 6px; cursor: pointer; font-family: var(--sans);
+    transition: color .12s, border-color .12s;
+  }
+  button.url-x:hover { color: var(--voice); border-color: color-mix(in srgb, var(--voice) 55%, transparent); }
+  button.addurl {
+    margin-top: 2px; background: transparent; color: var(--fg-faint);
+    border: 1px solid var(--border); border-radius: 6px; padding: 6px 11px;
+    font-family: var(--sans); font-size: calc(11px * var(--fs)); cursor: pointer; transition: color .12s, border-color .12s;
+  }
+  button.addurl:hover { color: var(--slime); border-color: color-mix(in srgb, var(--slime) 55%, transparent); }
+  .url-help { font-size: calc(10.5px * var(--fs)); color: var(--fg-faint); margin-top: 9px; line-height: 1.55; }
+  .url-help a { color: var(--resp); }
+  .url-help b { color: var(--fg); font-weight: 500; }
+
+  /* data-connector fixed sources — clickable, read-only list */
+  .data-sources { display: flex; flex-direction: column; gap: 6px; }
+  .data-sources a {
+    display: flex; align-items: center; gap: 8px;
+    background: var(--card-2); border: 1px solid var(--border); border-radius: 6px;
+    padding: 8px 10px; font-family: var(--mono); font-size: calc(11.5px * var(--fs));
+    color: var(--data); text-decoration: none; transition: border-color .12s, color .12s;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  }
+  .data-sources a::before {
+    content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--data); flex: none;
+  }
+  .data-sources a:hover { border-color: color-mix(in srgb, var(--data) 55%, transparent); color: var(--fg); }
+
+  /* export-run bar */
+  .exportbar {
+    display: flex; align-items: center; gap: 8px; flex-wrap: wrap;
+    margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border);
+  }
+  button.exp {
+    background: var(--slime); color: #08080a; border: none; border-radius: 6px;
+    padding: 8px 13px; font-family: var(--sans); font-weight: 500; font-size: calc(12px * var(--fs)); cursor: pointer;
+    transition: background .12s;
+  }
+  button.exp:hover { background: var(--slime-hi); }
+  button.exp.ghost { background: var(--card-2); color: var(--fg); border: 1px solid var(--border-hi); }
+  button.exp.ghost:hover { border-color: color-mix(in srgb, var(--slime) 55%, transparent); color: var(--slime); }
+  .exp-note { color: var(--fg-faint); font-size: calc(11px * var(--fs)); }
+
+  .inspect { margin-top: 9px; }
+  .inspect summary {
+    cursor: pointer; font-size: calc(10px * var(--fs)); color: var(--fg-faint);
+    list-style: none; user-select: none;
+  }
+  .inspect summary::before { content: "⟩ "; color: var(--acc); }
+  .inspect[open] summary::before { content: "⟨ "; }
+  .inspect summary:hover { color: var(--slime); }
+  .inspect pre {
+    margin: 7px 0 0; background: #060608; border: 1px solid var(--border);
+    border-radius: 6px; padding: 9px; font-size: calc(10.5px * var(--fs)); color: var(--fg-dim);
+    font-family: var(--mono); overflow-x: auto; max-height: 240px;
+  }
+
+  .err { border-color: #f7768e !important; }
+  .err .bhead { color: #f7768e; }
+
+  /* chat input */
+  /* chat pane is a flex column: the message trace scrolls, the composer sits
+     at the bottom as a normal element. NOT sticky, because CSS zoom on <main>
+     (from the font-size control) breaks the hit-testing of sticky/fixed
+     descendants, which made the input unclickable. */
+  #chat { display: flex; flex-direction: column; overflow: hidden; }
+  #chat #trace { flex: 1 1 auto; min-height: 0; overflow-y: auto; }
+  .composer { display: flex; gap: 8px; margin-top: 10px; background: var(--bg); padding-top: 10px; flex: none; }
+  .composer input { flex: 1; }
+  .composer button {
+    background: var(--slime); color: #08080a; border: none;
+    border-radius: 6px; padding: 0 18px; font-family: var(--sans); font-weight: 500; cursor: pointer;
+    transition: background .12s;
+  }
+  .composer button:hover { background: var(--slime-hi); }
+  .composer button:disabled { background: var(--card-2); color: var(--fg-faint); cursor: not-allowed; }
+
+  .spin { display: inline-block; width: 10px; height: 10px; border: 2px solid var(--border-hi);
+    border-top-color: var(--acc); border-radius: 50%; animation: sp .7s linear infinite; }
+  @keyframes sp { to { transform: rotate(360deg); } }
+
+  code { color: var(--slime); background: var(--card-2); padding: 1px 5px; border-radius: 4px; font-size: calc(11px * var(--fs)); font-family: var(--mono); }
+  .empty { color: var(--fg-faint); font-size: calc(12px * var(--fs)); padding: 22px 4px; line-height: 1.7; }
+  .empty b { color: var(--fg); font-weight: 500; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="hleft">
+    <span class="logo"><span class="u">Agentic</span>::<span class="a">SWOT</span></span>
+    <span class="sub">agent orchestration playground</span>
+    <button class="navtoggle" id="toggleCanvas" title="Collapse setup panel" aria-label="Toggle setup panel"><span class="navtoggle-ico">⟨</span></button>
+  </div>
+  <span class="spacer"></span>
+  <div class="hctl">
+    <button class="hbtn" id="fontDown" title="Smaller text" aria-label="Decrease text size">A-</button>
+    <button class="hbtn" id="fontUp" title="Larger text" aria-label="Increase text size">A+</button>
+    <button class="hbtn" id="themeToggle" title="Toggle light / dark mode" aria-label="Toggle light or dark mode">light</button>
+  </div>
+  <span class="hint" id="keyhint">no api key set</span>
+</header>
+
+<main>
+  <!-- ============ LEFT: CANVAS ============ -->
+  <section class="pane" id="canvas">
+    <p class="pane-label"><span class="dot"></span> canvas · build your system</p>
+
+    <!-- Connection -->
+    <div class="card" id="c-conn" style="--acc: var(--slime)">
+      <div class="head" data-toggle>
+        <span class="tag">LLM gateway</span>
+        <span class="role">openrouter</span>
+        <span class="spacer"></span>
+        <span class="status" id="st-conn"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">OpenRouter API key <span style="color:var(--fg-faint)">(stored in this browser only)</span></label>
+        <input type="password" id="apiKey" placeholder="sk-or-v1-…" autocomplete="off" />
+        <label class="fld">Default model</label>
+        <input type="text" id="defaultModel" value="google/gemini-3.5-flash-lite" />
+      </div>
+    </div>
+
+    <!-- Orchestrator -->
+    <div class="card" id="c-orch" style="--acc: var(--orch)">
+      <div class="head" data-toggle>
+        <span class="tag">orchestrator</span>
+        <span class="role">plans · delegates</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <div class="callout">
+          <h5><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg> Human Review Surface</h5>
+          <p>By design, agents run <b>one hop per turn</b> and hand their results back to <b>you</b> for review. Other systems can have higher automation.</p>
+        </div>
+        <label class="fld">System prompt</label>
+        <textarea id="p-orch"></textarea>
+        <label class="fld">planner model</label>
+        <select id="m-orch">
+          <option value="openai/gpt-5.4-nano" selected>openai/gpt-5.4-nano · strict JSON</option>
+          <option value="google/gemini-3.5-flash-lite">google/gemini-3.5-flash-lite · best-effort</option>
+        </select>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <label class="fld">temp <span class="range-out" id="to-orch">0.3</span></label>
+          <input type="range" id="t-orch" min="0" max="1" step="0.1" value="0.3">
+        </div>
+      </div>
+    </div>
+
+    <!-- Researcher -->
+    <div class="card" id="c-resp" style="--acc: var(--resp)">
+      <div class="head" data-toggle>
+        <span class="tag">researcher</span>
+        <span class="role">live web</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">System prompt</label>
+        <textarea id="p-resp"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">web-capable model</label><input type="text" id="m-resp" value="perplexity/sonar"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-resp">0.4</span></label><input type="range" id="t-resp" min="0" max="1" step="0.1" value="0.4"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Data connector -->
+    <div class="card" id="c-data" style="--acc: var(--data)">
+      <div class="head" data-toggle>
+        <span class="tag">data connector</span>
+        <span class="role">your data</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">Connected data sources <span class="fixed-tag">fixed</span></label>
+        <div class="data-sources">
+          <a href="https://kwartler.github.io/Vienna_Dec_26/bramble_plus/" target="_blank" rel="noopener">Bramble+ BI dashboard (data team) ↗</a>
+          <a href="https://kwartler.github.io/Vienna_Dec_26/agentic-swot/company_overview.html" target="_blank" rel="noopener">Bramble+ company wiki: About us ↗</a>
+        </div>
+        <div class="url-help">
+          These stand in for internal company systems. The application has an embedded snapshot of both.
+        </div>
+        <label class="fld">System prompt</label>
+        <textarea id="p-data"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-data" placeholder="(default)"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-data">0.1</span></label><input type="range" id="t-data" min="0" max="1" step="0.1" value="0.1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Image -->
+    <div class="card" id="c-image" style="--acc: var(--image)">
+      <div class="head" data-toggle>
+        <span class="tag">image</span>
+        <span class="role">generate visual</span>
+        <span class="spacer"></span>
+        <span class="cachedot off" id="imgCacheDot" title="no image cached"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">Style prompt <span style="color:var(--fg-faint)">(optional, prepended to the request)</span></label>
+        <textarea id="p-image" placeholder="e.g. minimalist flat vector illustration, muted palette"></textarea>
+        <label class="fld">model <span class="fixed-tag">fixed</span></label>
+        <input type="text" id="m-image" value="qwen/qwen-image-3" readonly title="This model is fixed for the exercise" />
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <button type="button" class="exp ghost" id="clearImgBtn" disabled>clear cached image</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Brand voice -->
+    <div class="card" id="c-voice" style="--acc: var(--voice)">
+      <div class="head" data-toggle>
+        <span class="tag">brand voice</span>
+        <span class="role">final rewrite</span>
+        <span class="hint-i" title="Rewrites the finished report in a chosen tone or brand voice. Runs after the critic, before the coder. Pick a preset or write your own. A built-in preset also styles the image agent; a custom voice can too via the toggle below.">i</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">Voice preset</label>
+        <select id="voicePreset">
+          <option value="">write your own below, or pick a preset</option>
+          <option value="bramble">Bramble+ (warm, plain spoken)</option>
+          <option value="pirate">Pirate</option>
+          <option value="consultant">Overly consultant speak</option>
+          <option value="genz">Gen-Z</option>
+          <option value="shakespeare">Shakespeare</option>
+        </select>
+        <div class="brandimg-row" id="customBrandRow" hidden>
+          <label class="brandimg-chk"><input type="checkbox" id="imgBrandCustom"> include text and image branding instructions</label>
+          <span class="brandimg-info" title="Your custom voice is text guidance. Turn this on to also feed it to the image agent. Built-in presets already include tailored image branding, so this only applies to a custom voice.">!</span>
+        </div>
+        <label class="fld">System prompt</label>
+        <textarea id="p-voice"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-voice" placeholder="(default)"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-voice">0.8</span></label><input type="range" id="t-voice" min="0" max="1" step="0.1" value="0.8"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Brand visual identity -->
+    <div class="card" id="c-visual" style="--acc: var(--visual)">
+      <div class="head" data-toggle>
+        <span class="tag">brand visual identity</span>
+        <span class="role">restyles the HTML</span>
+        <span class="hint-i" title="Runs after the coder: rewrites the page's look and feel (color, type, layout). Loose and thematic by design, and independent of the brand voice, so the two can align or clash. Toggle it in the connections panel.">i</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">Style preset <span style="color:var(--fg-faint)">(adds a ready-made look you can still edit)</span></label>
+        <select id="visualPreset">
+          <option value="">no preset (use your prompt below)</option>
+          <option value="retro_gaming">Retro gaming (8-bit arcade)</option>
+          <option value="win98">Old-school Windows (95 / 98)</option>
+          <option value="geocities">Geocities / MySpace (90s web)</option>
+          <option value="matrix">Matrix (green digital rain)</option>
+        </select>
+        <label class="fld">System prompt</label>
+        <textarea id="p-visual"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-visual" placeholder="(default)"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-visual">0.7</span></label><input type="range" id="t-visual" min="0" max="1" step="0.1" value="0.7"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Critic -->
+    <div class="card" id="c-critic" style="--acc: var(--critic)">
+      <div class="head" data-toggle>
+        <span class="tag">critic</span>
+        <span class="role">reviews the report</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <div class="agent-hint">The critic evaluates the draft SWOT against the source findings.</div>
+        <label class="fld">Critic preset</label>
+        <select id="criticPreset">
+          <option value="">— write your own below, or pick a preset —</option>
+          <option value="grounding">Rigorous grounding critic</option>
+          <option value="devils">Strategic devil's advocate</option>
+          <option value="gate">Quick quality gate</option>
+        </select>
+        <label class="fld">System prompt</label>
+        <textarea id="p-critic" placeholder="e.g. You are the CRITIC. Review the draft SWOT against the source findings…"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-critic" placeholder="(default)"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-critic">0.2</span></label><input type="range" id="t-critic" min="0" max="1" step="0.1" value="0.2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Coder -->
+    <div class="card" id="c-coder" style="--acc: var(--coder)">
+      <div class="head" data-toggle>
+        <span class="tag">coder</span>
+        <span class="role">code tasks</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">System prompt</label>
+        <textarea id="p-coder"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-coder" value="moonshotai/kimi-k2.7-code"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-coder">0.2</span></label><input type="range" id="t-coder" min="0" max="1" step="0.1" value="0.2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Code QA -->
+    <div class="card" id="c-qa" style="--acc: var(--qa)">
+      <div class="head" data-toggle>
+        <span class="tag">code QA</span>
+        <span class="role">reviews + repairs the HTML</span>
+        <span class="hint-i" title="Automatic final pass: validates and repairs the HTML in case the restyle broke it. Fixes structure only, never content or design. Toggle it in the connections panel.">i</span>
+        <span class="spacer"></span>
+        <span class="status ok"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="fld">System prompt</label>
+        <textarea id="p-qa"></textarea>
+        <div class="adv-toggle" data-adv>▸ advanced</div>
+        <div class="adv">
+          <div class="row2">
+            <div><label class="fld">model</label><input type="text" id="m-qa" placeholder="(default)"></div>
+            <div><label class="fld">temp <span class="range-out" id="to-qa">0.1</span></label><input type="range" id="t-qa" min="0" max="1" step="0.1" value="0.1"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Connections -->
+    <div class="card" id="c-connect" style="--acc: var(--slime)">
+      <div class="head" data-toggle>
+        <span class="tag">connections</span>
+        <span class="role">wire agents → orchestrator</span>
+        <span class="spacer"></span>
+        <span class="caret">▾</span>
+      </div>
+      <div class="body">
+        <label class="conn"><input type="checkbox" id="conn-research" checked /><span class="swatch" style="--c: var(--resp)"></span>researcher<span class="r">live web</span></label>
+        <label class="conn"><input type="checkbox" id="conn-data" checked /><span class="swatch" style="--c: var(--data)"></span>data connector<span class="r">your data</span></label>
+        <label class="conn"><input type="checkbox" id="conn-coder" /><span class="swatch" style="--c: var(--coder)"></span>coder<span class="r">code tasks</span></label>
+        <label class="conn"><input type="checkbox" id="conn-image" /><span class="swatch" style="--c: var(--image)"></span>image<span class="r">generate visual</span></label>
+        <label class="conn"><input type="checkbox" id="conn-critic" /><span class="swatch" style="--c: var(--critic)"></span>critic<span class="r">reviews the report</span></label>
+        <label class="conn"><input type="checkbox" id="en-visual" checked /><span class="swatch" style="--c: var(--visual)"></span>brand visual identity<span class="r">restyles HTML</span></label>
+        <label class="conn"><input type="checkbox" id="en-qa" checked /><span class="swatch" style="--c: var(--qa)"></span>code QA<span class="r">reviews HTML</span></label>
+        <div class="conn-note">Checked agents get described in the orchestrator's system prompt so it knows it can delegate to them. Brand visual identity and code QA run automatically after the coder when checked.</div>
+      </div>
+    </div>
+
+    <div class="savebar">
+      <button class="save" id="saveBtn">save agentic setup</button>
+      <div class="save-note" id="saveNote">the chat unlocks once you save your setup</div>
+    </div>
+
+  </section>
+
+  <!-- ============ RIGHT: CHAT ============ -->
+  <section class="pane" id="chat">
+    <p class="pane-label"><span class="dot"></span> chat · run + watch</p>
+    <div id="trace">
+      <div class="empty">
+        Paste your OpenRouter key, connect and write your agent prompts, then
+        click <b>save agentic setup</b> (bottom-left) to lock it in.<br>
+        That unlocks this chat — type a task below and hit <b>▶ run</b>.<br>
+        The data connector is wired to two internal <b>Bramble+</b> sources: the BI dashboard and the company wiki.<br><br>
+        Watch the orchestrator plan, then each agent's block streams in its own color.<br>
+        <span style="color:var(--data)">lime</span> = your data → Strengths &amp; Weaknesses &nbsp;·&nbsp;
+        <span style="color:var(--resp)">cyan</span> = live web → Opportunities &amp; Threats &nbsp;·&nbsp;
+        <span style="color:var(--critic)">orange</span> = critic review &nbsp;·&nbsp;
+        <span style="color:var(--voice)">pink</span> = brand voice &nbsp;·&nbsp;
+        <span style="color:var(--visual)">indigo</span> = visual identity &nbsp;·&nbsp;
+        <span style="color:var(--qa)">green</span> = code QA.
+      </div>
+    </div>
+    <div class="memchip" id="memChip" hidden><span>🧠</span> remembering only the last result</div>
+    <div class="composer">
+      <input type="text" id="taskInput" placeholder="Build a SWOT for Bramble+" />
+      <button id="sendBtn">▶ run</button>
+    </div>
+  </section>
+</main>
+
+<!-- Shared large editor for any system prompt -->
+<div class="modal-backdrop" id="promptModal" hidden>
+  <div class="modal-panel" role="dialog" aria-modal="true" aria-labelledby="promptModalTitle">
+    <div class="modal-head">
+      <span class="modal-title" id="promptModalTitle">Edit prompt</span>
+      <button type="button" class="modal-x" id="promptModalClose" aria-label="Close editor">✕</button>
+    </div>
+    <textarea id="promptModalText" spellcheck="false"></textarea>
+    <div class="modal-foot">
+      <button type="button" class="save" id="promptModalDone">done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* =====================================================================
+   Agentic-SWOT — single-file agent orchestration teaching tool.
+   No backend. All model calls go straight to OpenRouter from the browser.
+   Read top to bottom; it's meant to be learned from.
+   ===================================================================== */
+
+const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
+
+/* Fail-safe localStorage. Some environments (file:// pages in Safari/Firefox,
+   private mode, storage disabled) THROW on any localStorage access. Unguarded,
+   that would abort startup before the default prompts get seeded. These wrappers
+   degrade to "no persistence" instead of breaking the app. */
+function lsGet(k)    { try { return localStorage.getItem(k); } catch (_) { return null; } }
+function lsSet(k, v) { try { localStorage.setItem(k, v); } catch (_) {} }
+function lsRemove(k) { try { localStorage.removeItem(k); } catch (_) {} }
+
+/* ---- defaults ------------------------------------------------------
+   Most system prompts are intentionally BLANK — students write them.
+   The coder ships an overwritable starter prompt so students can see
+   what a good agent prompt looks like. Non-prompt scaffolding
+   (model ids, the data URL) is pre-filled. */
+const DEFAULTS = {
+  "p-coder":
+`You are the CODER agent. You write clean, correct, well-commented code to
+accomplish the user's request.
+- Choose the most appropriate language unless the task specifies one.
+- Start with a one-line summary of your approach, then the code in a single
+  fenced block.
+- After the code, add a short "Notes" list: key assumptions, edge cases you
+  handled, and how to run or test it.
+- If the task is not actually a coding task, say so briefly instead of
+  inventing code.`,
+
+  "p-visual":
+`You are the BRAND VISUAL IDENTITY agent. You receive a finished HTML page and
+rewrite it so it looks intentionally designed and on-brand. Apply a cohesive look:
+color palette, typography, spacing, and simple layout structure. Improvise freely;
+a distinctive, thematically consistent look matters more than restraint.
+
+Theme priority:
+- If a THEME DIRECTION is provided with the page, make it the driving aesthetic
+  (palette, typography, texture, motifs) and blend it with the brand palette below
+  into one cohesive, still-readable design. Commit fully to whatever aesthetic the
+  theme describes rather than defaulting to plain colors.
+- If no theme direction is given, infer one from the page's subject, and fall back
+  to the brand palette.
+
+Rules:
+- Return the COMPLETE HTML page in a single \`\`\`html fenced block. All CSS
+  inline or in a <style> tag. No external dependencies.
+- Change styling and layout only. Do not alter the wording, facts, section
+  structure, links, or the Sources list.
+- PRESERVE every <img> tag exactly, including any src that is a placeholder token
+  such as __BRAND_LOGO_DATA_URI__ or __SWOT_IMAGE_DATA_URI__. Do not remove,
+  rename, or relocate them out of the document.
+- Keep the white pill wrapper around the logo so it reads on any background.
+
+Brand palette to blend with (or fall back to when no theme is given): Bramble+
+lime #bada55, deep green #1F2A24, moss #4E6B3A, light #F4F7EC, surface #FFFFFF.`,
+
+  "p-qa":
+`You are the CODE QA agent, the final reviewer of an HTML page that was just
+restyled. Make sure it is valid, complete, and renders correctly, without
+changing its content or design.
+
+Rules:
+- Return the COMPLETE corrected HTML page in a single \`\`\`html fenced block.
+- Fix only real problems: unclosed or mismatched tags, invalid nesting, broken
+  or duplicated CSS, malformed attributes, and <style> or <script> blocks that
+  were cut off. Ensure there is one well-formed <html>, <head>, and <body>.
+- Do NOT change the visible text, facts, layout intent, colors, or the Sources
+  list, and do NOT add features.
+- PRESERVE every <img> tag exactly, including placeholder src values such as
+  __BRAND_LOGO_DATA_URI__ or __SWOT_IMAGE_DATA_URI__.
+- If the page is already valid, return it unchanged, still in one \`\`\`html block.`,
+
+  "defaultModel": "google/gemini-3.5-flash-lite",
+  "m-orch": "openai/gpt-5.4-nano",
+  "m-resp": "perplexity/sonar",
+  "m-coder": "moonshotai/kimi-k2.7-code",
+  "m-image": "qwen/qwen-image-3"
+};
+
+/* Used ONLY by the brand-voice preset dropdown to scaffold a prompt.
+   Not seeded into the textarea on load, so the field starts blank. */
+const VOICE_TEMPLATE =
+`You are the BRAND VOICE editor. Rewrite the report entirely in the voice of {VOICE}.
+Keep every fact and the report's existing structure and sections intact. Change only
+the tone, never the content or the structure. Do not add sections that are not
+already present (for example, do not add a SWOT unless the report already is one).`;
+const voiceText = d => VOICE_TEMPLATE.replace("{VOICE}", d);
+
+/* Brand-voice presets. Each has a `text` (the voice system prompt that rewrites
+   the report) and an `image` (a hard-coded VISUAL branding instruction fed to
+   the image agent). Keeping the image instruction separate means the picture
+   gets purpose-written visual guidance instead of the text-editing rules, which
+   is far less noisy than pasting the whole voice prompt into an image request. */
+const VOICE_PRESETS = {
+  bramble: {
+    label: "Bramble+ (warm, plain spoken)",
+    text:
+`You are the BRAND VOICE editor writing in the voice of Bramble+, a European streaming service.
+Rewrite the text using these rules, changing tone and wording only, never the facts:
+- Be warm, plain spoken and confident, like a friend who loves good European film and TV.
+- Refer to customers as "subscribers" and to the catalog as "stories".
+- Keep sentences short and concrete; avoid jargon and hype.
+- Preserve every fact, figure, and any [n] citation markers. If the source has labeled sections, keep them.
+Output prose only. Do not add HTML, code, or a web page.`,
+    image:
+`Bramble+ brand cues: lime green (#bada55) accents on deep green (#1F2A24) and soft off white, a cozy cinematic mood of European film and TV, simple rounded shapes and a plus sign motif.`
+  },
+  pirate: {
+    label: "Pirate",
+    text: voiceText("a swashbuckling pirate: say ahoy, yer, matey, and lean on nautical metaphors"),
+    image:
+`swashbuckling pirate motifs: tall ships, sails, rope, compass, anchor, treasure maps, an adventurous seafaring mood.`
+  },
+  consultant: {
+    label: "Overly consultant speak",
+    text: voiceText("overly consultant-speak: dense corporate jargon like 'synergies', 'leverage core competencies', 'circle back', 'move the needle', 'value-add', 'boil the ocean', 'at the end of the day'; buzzword heavy but keep every fact intact"),
+    image:
+`corporate consulting motifs: clean geometric shapes, upward arrows and simple charts, a polished boardroom mood.`
+  },
+  genz: {
+    label: "Gen-Z",
+    text: voiceText("an extremely online Gen-Z creator: lowercase, slang, but still accurate"),
+    image:
+`extremely online Gen-Z mood: playful, bold, sticker and meme energy, expressive and casual.`
+  },
+  shakespeare: {
+    label: "Shakespeare",
+    text: voiceText("Shakespearean English: thee, thou, and an iambic flourish"),
+    image:
+`Elizabethan and Shakespearean motifs: Renaissance detail, period costume and staging, theatrical drama.`
+  }
+};
+
+/* Example critic system prompts for the dropdown. Like the brand-voice presets,
+   these SCAFFOLD the (otherwise blank) prompt — students can edit them freely. */
+const CRITIC_PRESETS = {
+  grounding:
+`You are the CRITIC agent — a rigorous, fair reviewer of a draft SWOT.
+Judge the draft against the SOURCE FINDINGS on:
+- Grounding: is every claim supported by the findings? Flag anything unsupported,
+  speculative, or contradicted.
+- Coverage: are all four SWOT quadrants present and non-trivial?
+- Balance: is it even-handed, or skewed too positive / negative?
+- Specificity: are points concrete (numbers, facts) or vague filler?
+
+Accept ONLY when the draft is well-grounded, complete, and balanced; otherwise
+require a revision. In your assessment, be concise and name specific claims and
+quadrants; in fixes, give concrete, actionable edits.`,
+
+  devils:
+`You are the CRITIC agent playing devil's advocate on a draft SWOT.
+Pressure-test it against the SOURCE FINDINGS:
+- Which "strengths" are table stakes or easily copied?
+- Which "opportunities" lack a realistic path to capture them?
+- What material threat or weakness is missing or downplayed?
+- Where does it mistake hype or PR language for evidence?
+
+Accept only if the draft survives this scrutiny; otherwise require a revision.
+Be fair — attack weak reasoning, not the subject — and name specific claims.`,
+
+  gate:
+`You are the CRITIC agent acting as a fast quality gate on a draft SWOT.
+Accept if it is grounded in the findings, covers all four quadrants, and is
+balanced; otherwise require a revision. Keep the assessment terse (under 60 words)
+and list at most three concrete fixes.`
+};
+
+/* ---- tiny DOM helpers ---------------------------------------------- */
+const $ = (id) => document.getElementById(id);
+const trace = $("trace");
+
+/* ---- persistence: prompts + key survive reload --------------------- */
+// Persisted across reloads: the API key + non-prompt config only.
+// System prompts (p-*) and the voice preset are intentionally NOT here —
+// they're session-only so each refresh starts with a clean slate.
+const PERSIST = ["apiKey","defaultModel",
+                 "m-orch","m-resp","m-data","m-coder","m-critic","m-voice",
+                 "t-orch","t-resp","t-data","t-coder","t-critic","t-voice"];
+const EPHEMERAL = new Set(["p-orch","p-resp","p-data","p-coder","p-image","p-critic","p-voice","p-visual","p-qa","criticPreset","voicePreset","visualPreset"]);
+
+function loadState() {
+  // drop any previously written system prompts — fresh slate every refresh
+  EPHEMERAL.forEach(id => lsRemove("gbswot2:" + id));
+  clearImageCache();   // fresh slate on refresh: drop any cached image too
+  PERSIST.forEach(id => {
+    const el = $(id); if (!el) return;
+    const saved = lsGet("gbswot2:" + id);
+    if (saved !== null) el.value = saved;
+    else if (DEFAULTS[id] !== undefined) el.value = DEFAULTS[id];
+  });
+  // seed any prompt not yet in localStorage
+  Object.keys(DEFAULTS).forEach(id => {
+    const el = $(id);
+    if (el && !el.value) el.value = DEFAULTS[id];
+  });
+  refreshConnStatus();
+  syncRanges();
+  loadConn();
+  loadEnables();
+  updateOrchConnections();
+  updateCustomBrandToggle();
+  setCanvasCollapsed(lsGet("gbswot2:canvasCollapsed") === "1");
+  // chat stays locked until the student saves their agentic setup
+  $("taskInput").disabled = true; $("sendBtn").disabled = true;
+}
+
+/* ---- data connector: fixed internal Bramble+ sources ---------------
+   For this exercise the connector is hard-wired to two internal Bramble+ sources and
+   students can't add/remove them. getUrls() just returns that list. */
+const DATA_SOURCES = [
+  "https://kwartler.github.io/Vienna_Dec_26/bramble_plus/",
+  "https://kwartler.github.io/Vienna_Dec_26/agentic-swot/company_overview.html"
+];
+function getUrls() { return [...DATA_SOURCES]; }
+
+/* Embedded snapshots of the two internal Bramble+ sources, written
+   so the data connector works offline with no network / CORS dependency.
+   Keyed by the exact URL in DATA_SOURCES. */
+const DATA_SNAPSHOTS = {
+  "https://kwartler.github.io/Vienna_Dec_26/bramble_plus/": "Bramble+ BI dashboard (built by the Bramble+ data team), data through October 2026\n\nKPI tiles, October 2026: subscribers 1,840,062 (paying 1,794,665; paused accounts 45,396); new subscribers 65,702; cancellations 85,556; monthly churn 4.6%; monthly recurring revenue EUR 21.8 million; ARPU EUR 12.16; marketing spend EUR 2.49 million; customer acquisition cost EUR 37.94; average tenure 17.2 months.\n\nTrends: spring 2026 was the best acquisition quarter in company history (100,722 new subscribers in May 2026) and subscribers peaked at 1.91 million in June 2026. Monthly churn averaged about 4.0% from November 2024 through June 2026, then rose to 4.4% in July, 4.5% in August and 4.6% in September and October 2026. Monthly recurring revenue peaked at EUR 22.55 million in July 2026.\n\nPlans: monthly plan EUR 12.99 (about 64% of subscribers); annual plan EUR 129 per year (about 36%).\nRegions: DACH, the Nordics, Benelux and Southern Europe.\n\nExit survey, July to October 2026: 20,464 responses from 341,066 invitations. Top cancellation reasons: price 41%, not enough new content 19%, taking a break 12%, switching to another service 11%, technical issues 7%, other 10%.\n\nPricing test, December 15 to 31, 2025: the EUR 9.99 test arm (email offer, opt in) had 6,200 subscribers (4,650 annual, 1,550 monthly) and a 30 day churn of 2.9%; the EUR 12.99 control sample had 24,000 subscribers (8,640 annual, 15,360 monthly) and a 30 day churn of 4.4%.",
+  "https://kwartler.github.io/Vienna_Dec_26/agentic-swot/company_overview.html": "About Bramble+ (internal company wiki)\n\nBramble+ is a subscription video streaming service founded in Vienna, Austria in 2019. It is known for European drama, film and documentaries, with a curated catalog and a growing slate of original series made with independent European producers. It operates in four regions: DACH, the Nordics, Benelux and Southern Europe, with apps on web, mobile, smart TVs and streaming sticks.\n\nBusiness model: ad free subscriptions only, EUR 12.99 per month or EUR 129 per year. Content spend is about 45% of revenue. Customer acquisition cost is about EUR 38 per new subscriber, mostly from paid social, influencer partnerships and app store promotion.\n\nRecent events: a large global rival launched a EUR 7.99 ad supported plan in the DACH region in September 2026. The leadership team (CEO, CFO, CMO and Head of Data) is weighing four responses to rising churn for the board: cut the monthly price to EUR 9.99, launch a EUR 7.99 ad supported tier (about 4 months to build, about EUR 2.50 per ad tier subscriber per month in ad revenue), targeted retention offers of 25% off for 3 months to at risk subscribers, or hold course with the planned content slate."
+};
+function saveField(id) {
+  if (EPHEMERAL.has(id)) return;              // system prompts + preset never persist
+  const el = $(id); if (el) lsSet("gbswot2:" + id, el.value);
+}
+PERSIST.forEach(id => {
+  const el = $(id);
+  if (el) el.addEventListener("input", () => { saveField(id); if (id==="apiKey") refreshConnStatus(); });
+});
+
+function refreshConnStatus() {
+  const ok = !!$("apiKey").value.trim();
+  $("st-conn").classList.toggle("ok", ok);
+  $("keyhint").textContent = ok ? "api key set · stored locally" : "no api key set";
+  $("keyhint").style.color = ok ? "var(--data)" : "var(--fg-faint)";
+}
+
+/* ---- collapse / advanced / range UI -------------------------------- */
+document.querySelectorAll("[data-toggle]").forEach(h =>
+  h.addEventListener("click", () => h.closest(".card").classList.toggle("collapsed")));
+document.querySelectorAll(".hint-i").forEach(el => el.addEventListener("click", e => e.stopPropagation()));
+
+/* ---- custom tooltips ----------------------------------------------
+   Native `title` tooltips are unreliable across browsers/OSes, so we render
+   our own: read each target's title into data-tip, drop the title (so the
+   native one never competes), and show a positioned bubble on hover/focus. */
+(function initTooltips() {
+  const tip = document.createElement("div");
+  tip.className = "tip"; tip.setAttribute("role", "tooltip");
+  document.body.appendChild(tip);
+  function show(el) {
+    const text = el.getAttribute("data-tip"); if (!text) return;
+    tip.textContent = text; tip.style.display = "block";
+    const r = el.getBoundingClientRect();
+    const tw = tip.offsetWidth, th = tip.offsetHeight;
+    let left = Math.max(8, Math.min(r.left + r.width / 2 - tw / 2, window.innerWidth - tw - 8));
+    let top = r.bottom + 8;
+    if (top + th > window.innerHeight - 8) top = r.top - th - 8;   // flip above if no room below
+    tip.style.left = left + "px"; tip.style.top = top + "px";
+  }
+  function hide() { tip.style.display = "none"; }
+  document.querySelectorAll(".hint-i, .brandimg-info, .cachedot").forEach(el => {
+    const t = el.getAttribute("title");
+    if (t) { el.setAttribute("data-tip", t); el.removeAttribute("title"); }
+    el.setAttribute("tabindex", "0");
+    el.addEventListener("mouseenter", () => show(el));
+    el.addEventListener("mouseleave", hide);
+    el.addEventListener("focus", () => show(el));
+    el.addEventListener("blur", hide);
+  });
+})();
+
+/* ---- shared large prompt editor ------------------------------------
+   Each system-prompt textarea gets an "enlarge" button that opens one big
+   modal editor. The modal is a bigger VIEW of the same field: edits sync back
+   live, so persistence, ephemeral-on-refresh, and the save snapshot are all
+   untouched. Closing (done / X / backdrop / Escape) just hides it. */
+let promptModalTarget = null;
+function openPromptModal(ta) {
+  promptModalTarget = ta;
+  const card = ta.closest(".card");
+  const tag = card && card.querySelector(".tag");
+  $("promptModalTitle").textContent = "Edit " + (tag ? tag.textContent : "prompt") + " prompt";
+  $("promptModalText").value = ta.value;
+  $("promptModal").hidden = false;
+  $("promptModalText").focus();
+}
+function closePromptModal() { $("promptModal").hidden = true; promptModalTarget = null; }
+$("promptModalText").addEventListener("input", () => {
+  if (!promptModalTarget) return;
+  promptModalTarget.value = $("promptModalText").value;
+  promptModalTarget.dispatchEvent(new Event("input", { bubbles: true }));   // fire any autosave listeners
+});
+$("promptModalClose").addEventListener("click", closePromptModal);
+$("promptModalDone").addEventListener("click", closePromptModal);
+$("promptModal").addEventListener("click", e => { if (e.target === $("promptModal")) closePromptModal(); });
+document.addEventListener("keydown", e => { if (e.key === "Escape" && !$("promptModal").hidden) closePromptModal(); });
+document.querySelectorAll('textarea[id^="p-"]').forEach(ta => {
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "expand-btn"; btn.textContent = "⤢ enlarge";
+  btn.addEventListener("click", () => openPromptModal(ta));
+  ta.insertAdjacentElement("afterend", btn);
+});
+
+document.querySelectorAll("[data-adv]").forEach(t =>
+  t.addEventListener("click", () => {
+    const adv = t.nextElementSibling;
+    adv.classList.toggle("open");
+    t.textContent = adv.classList.contains("open") ? "▾ advanced" : "▸ advanced";
+  }));
+function syncRanges() {
+  ["orch","resp","data","coder","critic","voice","visual","qa"].forEach(a => {
+    const r = $("t-"+a), out = $("to-"+a);
+    if (r && out) { out.textContent = r.value; r.addEventListener("input", () => out.textContent = r.value); }
+  });
+}
+
+/* manual control for the single cached image */
+if ($("clearImgBtn")) $("clearImgBtn").addEventListener("click", clearImageCache);
+
+/* ---- readability: theme + font scale (both persist across sessions) --- */
+function applyTheme(t) {
+  document.documentElement.setAttribute("data-theme", t);
+  const b = $("themeToggle"); if (b) b.textContent = t === "light" ? "dark" : "light";
+}
+function setTheme(t) { try { lsSet("gbswot2:theme", t); } catch (_) {} applyTheme(t); }
+function getTheme() { try { return lsGet("gbswot2:theme") === "light" ? "light" : "dark"; } catch (_) { return "dark"; } }
+if ($("themeToggle")) $("themeToggle").addEventListener("click", () => setTheme(getTheme() === "light" ? "dark" : "light"));
+applyTheme(getTheme());
+
+const FONT_MIN = 0.9, FONT_MAX = 1.6, FONT_STEP = 0.1;
+function applyFontScale(s) { document.documentElement.style.setProperty("--fs", String(s)); }   // scales text via calc(...*var(--fs)); no zoom, so positioning is unaffected
+function getFontScale() { const v = parseFloat(lsGet("gbswot2:fontScale")); return (v && !isNaN(v)) ? v : 1; }
+function setFontScale(s) {
+  s = Math.min(FONT_MAX, Math.max(FONT_MIN, Math.round(s * 10) / 10));
+  try { lsSet("gbswot2:fontScale", String(s)); } catch (_) {}
+  applyFontScale(s);
+}
+if ($("fontUp")) $("fontUp").addEventListener("click", () => setFontScale(getFontScale() + FONT_STEP));
+if ($("fontDown")) $("fontDown").addEventListener("click", () => setFontScale(getFontScale() - FONT_STEP));
+applyFontScale(getFontScale());
+
+/* voice preset -> fills the (otherwise blank) brand-voice prompt with the
+   preset's text. Built-in presets also carry a hard-coded image branding var
+   (used by the image agent). The custom toggle shows only when no preset is
+   picked, i.e. the user is writing their own voice. */
+function updateCustomBrandToggle() {
+  const row = $("customBrandRow");
+  if (row) row.hidden = !!$("voicePreset").value;   // hide when a built-in preset is selected
+}
+$("voicePreset").addEventListener("change", () => {
+  const v = $("voicePreset").value;
+  updateCustomBrandToggle();
+  if (!v) return;                       // blank option: leave whatever the student typed
+  const p = VOICE_PRESETS[v];
+  if (p) { $("p-voice").value = p.text; saveField("p-voice"); }
+});
+
+/* Visual identity style presets. Unlike the voice preset (which replaces the
+   whole prompt), these ADD a managed section to the visual identity prompt so the
+   student keeps the base prompt and their edits above it. Picking a different
+   preset swaps the section; picking "no preset" removes it. The section is
+   delimited so it can be found and replaced. */
+const VISUAL_PRESET_OPEN = "\n\n----- STYLE PRESET (from the dropdown; edit or remove freely) -----\n";
+const VISUAL_PRESET_CLOSE = "\n----- END STYLE PRESET -----";
+const VISUAL_PRESETS = {
+  retro_gaming:
+`Apply an 8-bit retro arcade video-game aesthetic. Dark background with bright saturated arcade colors (neon magenta, cyan, lime, yellow). Use a monospace or blocky pixel-style font stack, chunky solid borders, and hard offset drop shadows for a pixel feel. Frame sections like arcade panels, use uppercase headings, and add faint scanlines via a repeating linear-gradient overlay. Keep all text crisp and readable. Inline CSS only, no external fonts or images.`,
+  win98:
+`Apply a Windows 95/98 desktop UI aesthetic (like 98.css). Silver-gray surfaces (#c0c0c0) on a teal desktop background (#008080). Give panels beveled 3D borders using outset and inset styles (light top/left, dark bottom/right), title bars with a navy-to-blue gradient and bold white text, and raised-bevel buttons. Use a Tahoma / MS Sans Serif style sans-serif stack. Present content inside window-like boxes and keep it readable. Inline CSS only, no external fonts or images.`,
+  geocities:
+`Apply a chaotic late-1990s Geocities / MySpace personal-homepage aesthetic, evoked entirely with inline CSS and emoji (no external images or gifs). Busy tiled or glittery background via CSS gradients, clashing bright colors, and a Comic Sans style font stack. Recreate era touches in CSS: a marquee-style scrolling banner via a CSS keyframe animation, blinking text via a CSS animation, rainbow gradient headings, an "Under Construction" notice with a construction emoji, and a fake visitor hit-counter styled as a small black LCD box. Center the content with lots of decorative borders. Keep the actual report text readable despite the busy styling.`,
+  matrix:
+`Apply a "Matrix" aesthetic: near-black background (#000) with phosphor-green (#00ff41) monospace text and a subtle green glow. Add a decorative digital-rain backdrop of faint falling green characters behind the content, implemented as a self-contained inline <canvas> with a small inline script (or a pure-CSS fallback), kept low-opacity so it never obscures the text. Put the report content in a semi-transparent dark panel with a thin green border for readability. The rain is decorative only; keep every heading and paragraph fully legible, never scrambled. Inline CSS/JS only, no external dependencies.`
+};
+function applyVisualPreset() {
+  const sel = $("visualPreset"); if (!sel) return;
+  const v = sel.value;
+  let base = $("p-visual").value;
+  const at = base.indexOf(VISUAL_PRESET_OPEN);
+  if (at !== -1) base = base.slice(0, at).replace(/\s+$/, "");   // strip any existing managed section
+  if (v && VISUAL_PRESETS[v]) base = base + VISUAL_PRESET_OPEN + VISUAL_PRESETS[v] + VISUAL_PRESET_CLOSE;
+  $("p-visual").value = base;
+  saveField("p-visual");
+}
+$("visualPreset").addEventListener("change", applyVisualPreset);
+
+/* critic preset -> fills the (otherwise blank) critic prompt */
+$("criticPreset").addEventListener("change", () => {
+  const v = $("criticPreset").value;
+  if (!v || !CRITIC_PRESETS[v]) return; // blank option: leave whatever the student typed
+  $("p-critic").value = CRITIC_PRESETS[v];
+  saveField("p-critic");
+});
+
+/* ---- connections: wire worker agents into the orchestrator prompt --
+   Checking a box appends a managed snippet to the orchestrator's system
+   prompt (so it knows the agent exists) AND allows that agent to run. */
+const CONN_AGENTS = [
+  { key: "research", id: "conn-research", desc: "live web researcher → market Opportunities & Threats" },
+  { key: "data",     id: "conn-data",     desc: "internal company data from the provided files → Strengths & Weaknesses" },
+  { key: "coder",    id: "conn-coder",    desc: "writes or edits code for software / engineering tasks" },
+  { key: "image",    id: "conn-image",    desc: "generates a picture from a text description. Select ONLY when the user explicitly asks for an image, illustration, diagram, logo, or other visual — NEVER for a text, report, SWOT, HTML, or code request" },
+  { key: "critic",   id: "conn-critic",   desc: "reviews the synthesized report for grounding, coverage & balance — runs AUTOMATICALLY after synthesis, so you do NOT need to list it in your plan" }
+];
+const CONN_OPEN = "<<CONNECTED AGENTS>>", CONN_CLOSE = "<</CONNECTED AGENTS>>";
+
+function connectedKeys() {
+  return CONN_AGENTS.filter(a => $(a.id) && $(a.id).checked).map(a => a.key);
+}
+function updateOrchConnections() {
+  const p = $("p-orch");
+  // strip any existing managed block(s), preserving the student's own text
+  const re = new RegExp("\\n*" + CONN_OPEN + "[\\s\\S]*?" + CONN_CLOSE, "g");
+  let base = p.value.replace(re, "").replace(/\s+$/, "");
+  const keys = connectedKeys();
+  if (keys.length) {
+    const lines = CONN_AGENTS.filter(a => keys.includes(a.key))
+      .map(a => `- "${a.key}": ${a.desc}`).join("\n");
+    const sep = base ? "\n\n" : "";   // only separate from the student's text if there is any
+    // The coder's utility agents (brand visual identity, code QA) are selectable
+    // too when enabled; tell the orchestrator to co-select them with the coder so
+    // its plan reflects the full code pipeline it is actually invoking.
+    const codeUtils = [];
+    if (keys.includes("coder")) {
+      if ($("en-visual") && $("en-visual").checked) codeUtils.push('"brand_visual" (restyles the finished page for brand visual identity)');
+      if ($("en-qa") && $("en-qa").checked) codeUtils.push('"code_qa" (validates and repairs the finished page)');
+    }
+    const utilLine = codeUtils.length
+      ? `\n\nWhenever you select "coder", ALSO include ${codeUtils.join(" and ")} in the agents array. These utility agents run automatically after the coder to finish and verify the page.`
+      : "";
+    base += `${sep}${CONN_OPEN}\nYou can delegate to these connected agents by putting their keys in the "agents" array of your JSON plan:\n${lines}\n\nGuidance: the data, researcher and image agents run in PARALLEL and do NOT see each other's output within a single turn. The coder runs LAST, AFTER synthesis and critic review, and it receives the finished SWOT plus the researcher's citations, so it can render the whole reviewed analysis (with sources) as the final deliverable. For a from-scratch request like "build an HTML SWOT of <subject>", select data, research AND coder together this turn: data/research gather the findings, and the coder turns the finished, cited report into the final HTML. BUT if the analysis was ALREADY produced in a previous turn and the user only asks to render, format, restyle, or "make an HTML page" of it, select ONLY coder (it will render the previous result, with its citations) and re-gathering with data/research is unnecessary and wrong.\n\nDIRECT ANSWER ROUTE: if the user's message is a simple question that needs no internal company data and no web research (for example a definitional question, a quick clarification, or small talk), return an EMPTY "agents" array ([]). The system will then answer the question directly and apply the brand voice, with no worker agents. Only select agents when the task genuinely needs them.${utilLine}\n${CONN_CLOSE}`;
+  }
+  p.value = base;
+  saveField("p-orch");
+}
+function saveConn() { CONN_AGENTS.forEach(a => lsSet("gbswot2:" + a.id, $(a.id).checked ? "1" : "0")); }
+function loadConn() { CONN_AGENTS.forEach(a => { const v = lsGet("gbswot2:" + a.id); if (v !== null && $(a.id)) $(a.id).checked = v === "1"; }); }
+/* The two post-coder agents live in the same panel but are not planner-selectable,
+   so they persist on their own rather than through CONN_AGENTS. */
+const ENABLE_IDS = ["en-visual", "en-qa"];
+function loadEnables() { ENABLE_IDS.forEach(id => { const v = lsGet("gbswot2:" + id); if (v !== null && $(id)) $(id).checked = v === "1"; }); }
+ENABLE_IDS.forEach(id => { const el = $(id); if (el) el.addEventListener("change", () => { try { lsSet("gbswot2:" + id, el.checked ? "1" : "0"); } catch (_) {} updateOrchConnections(); }); });
+CONN_AGENTS.forEach(a => {
+  const el = $(a.id);
+  if (el) el.addEventListener("change", () => { saveConn(); updateOrchConnections(); });
+});
+
+/* ---- OpenRouter call ----------------------------------------------- */
+async function callModel({ model, system, user, temperature, responseFormat }) {
+  const key = $("apiKey").value.trim();
+  if (!key) throw new Error("No OpenRouter API key set.");
+  const body = {
+    model: model || $("defaultModel").value.trim() || "google/gemini-3.5-flash-lite",
+    temperature: temperature,
+    messages: [
+      ...(system ? [{ role: "system", content: system }] : []),
+      { role: "user", content: user }
+    ]
+  };
+  if (responseFormat) body.response_format = responseFormat;   // strict JSON for the orchestrator
+  const res = await fetch(OPENROUTER_URL, {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + key,
+      "Content-Type": "application/json",
+      "HTTP-Referer": location.origin,
+      "X-Title": "Agentic-SWOT"
+    },
+    body: JSON.stringify(body)
+  });
+  const raw = await res.text();
+  if (!res.ok) throw new Error("OpenRouter " + res.status + ": " + raw.slice(0, 300));
+  const json = JSON.parse(raw);
+  const content = json.choices?.[0]?.message?.content ?? "(empty response)";
+  return { content, sent: body, received: json };
+}
+
+/* Image generation uses OpenRouter's dedicated /images endpoint, not chat.
+   Returns data-URL(s) built from the base64 payload. */
+async function callImage({ model, prompt, size }) {
+  const key = $("apiKey").value.trim();
+  if (!key) throw new Error("No OpenRouter API key set.");
+  // We REQUEST base64 (b64_json) so the image arrives as bytes we can cache and
+  // embed offline in the coder's HTML. Resolution is capped small (512) to keep
+  // the base64 payload from truncating mid-transfer (which would blow up
+  // JSON.parse below). If a provider ignores this and returns a url instead, the
+  // caller encodes it to base64 client-side, falling back to the url if CORS blocks that.
+  const body = {
+    model: model || "qwen/qwen-image-3",
+    prompt,
+    size: size || "512x512",
+    response_format: "b64_json"
+  };
+  const res = await fetch("https://openrouter.ai/api/v1/images", {
+    method: "POST",
+    headers: {
+      "Authorization": "Bearer " + key,
+      "Content-Type": "application/json",
+      "HTTP-Referer": location.origin,
+      "X-Title": "Agentic-SWOT"
+    },
+    body: JSON.stringify(body)
+  });
+  const raw = await res.text();
+  if (!res.ok) throw new Error("OpenRouter images " + res.status + ": " + raw.slice(0, 300));
+  let json;
+  try {
+    json = JSON.parse(raw);
+  } catch (e) {
+    // Almost always a truncated response: the body ended mid-string. Surface a
+    // clear, actionable message instead of the raw parser error.
+    throw new Error(
+      `Image response was truncated/invalid JSON (${raw.length} chars received). ` +
+      `Try a smaller resolution or run it again. [${e.message}]`);
+  }
+  // tolerate a few shapes: {data:[{b64_json,media_type}|{url}]} or message.images
+  const imgs = [];
+  (json.data || []).forEach(d => {
+    if (d.b64_json) imgs.push(`data:${d.media_type || "image/png"};base64,${d.b64_json}`);
+    else if (d.url) imgs.push(d.url);
+  });
+  const ann = json.choices?.[0]?.message?.images;
+  if (Array.isArray(ann)) ann.forEach(a => { const u = a?.image_url?.url || a?.url; if (u) imgs.push(u); });
+  return { images: imgs, content: json.choices?.[0]?.message?.content || "", sent: body, received: json };
+}
+
+/* ---- trace rendering ----------------------------------------------- */
+function el(html) { const d = document.createElement("div"); d.innerHTML = html.trim(); return d.firstChild; }
+function esc(s) { return String(s).replace(/[&<>]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;" }[c])); }
+
+/* Replace big base64 image blobs with placeholders so run exports and the
+   raw inspector stay small/shareable. */
+function stripB64(json) {
+  try {
+    const c = JSON.parse(JSON.stringify(json));
+    (c.data || []).forEach(d => { if (d.b64_json) d.b64_json = `[base64 image omitted · ${d.b64_json.length} chars]`; });
+    const imgs = c.choices?.[0]?.message?.images;
+    if (Array.isArray(imgs)) imgs.forEach(a => {
+      if (a?.image_url?.url && String(a.image_url.url).startsWith("data:")) a.image_url.url = "[data-url omitted]";
+    });
+    return c;
+  } catch (_) { return json; }
+}
+
+/* ---- generated-image cache (single image, base64) ------------------
+   Flow: the user often generates an image early, then later asks the coder
+   to build the HTML. We cache ONE image as a base64 data URI so the coder
+   step can embed it even turns later. Most-recent wins (a new image overwrites).
+   Lifetime: survives across turns within a session; wiped on refresh (loadState),
+   same as system prompts. Backed by localStorage so it is a real local cache. */
+const SWOT_IMG_TOKEN = "__SWOT_IMAGE_DATA_URI__";   // placeholder the coder inserts; swapped for the real data URI in code
+const IMG_CACHE_KEY = "gbswot2:lastImage";
+let lastImageDataUri = "";                          // in-memory mirror of the cached image
+
+/* ---- static Bramble+ logo (base64 SVG) -----------------------------
+   A separate, static workflow from the dynamic image agent: this logo is
+   always injected into the header of the coder's SWOT HTML. */
+const BRAND_LOGO_TOKEN = "__BRAND_LOGO_DATA_URI__";
+const BRAND_LOGO_DATA_URI = "data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyMjAiIGhlaWdodD0iNTYiIHZpZXdCb3g9IjAgMCAyMjAgNTYiPjx0ZXh0IHg9IjAiIHk9IjQwIiBmb250LWZhbWlseT0iSGVsdmV0aWNhLCBBcmlhbCwgc2Fucy1zZXJpZiIgZm9udC1zaXplPSIzOCIgZm9udC13ZWlnaHQ9IjcwMCIgZmlsbD0iIzFGMkEyNCI+QnJhbWJsZTwvdGV4dD48Y2lyY2xlIGN4PSIxODQiIGN5PSIyNyIgcj0iMjAiIGZpbGw9IiNiYWRhNTUiLz48cmVjdCB4PSIxODEiIHk9IjE1IiB3aWR0aD0iNiIgaGVpZ2h0PSIyNCIgcng9IjIiIGZpbGw9IiMxRjJBMjQiLz48cmVjdCB4PSIxNzIiIHk9IjI0IiB3aWR0aD0iMjQiIGhlaWdodD0iNiIgcng9IjIiIGZpbGw9IiMxRjJBMjQiLz48L3N2Zz4=";
+
+function cacheImage(dataUri) {
+  lastImageDataUri = dataUri || "";
+  try {
+    if (lastImageDataUri) lsSet(IMG_CACHE_KEY, lastImageDataUri);
+    else lsRemove(IMG_CACHE_KEY);
+  } catch (_) { /* quota exceeded: keep the in-memory copy only */ }
+  updateImgCacheStatus();
+}
+function getCachedImage() {
+  if (lastImageDataUri) return lastImageDataUri;
+  try { return lsGet(IMG_CACHE_KEY) || ""; } catch (_) { return ""; }
+}
+function clearImageCache() {
+  lastImageDataUri = "";
+  try { lsRemove(IMG_CACHE_KEY); } catch (_) {}
+  updateImgCacheStatus();
+}
+function updateImgCacheStatus() {
+  const has = !!getCachedImage();
+  const dot = $("imgCacheDot");
+  if (dot) {
+    dot.classList.toggle("on", has);
+    dot.classList.toggle("off", !has);
+    dot.setAttribute("data-tip", has ? "image cached (will be embedded by the coder)" : "no image cached");
+  }
+  const btn = $("clearImgBtn"); if (btn) btn.disabled = !has;
+}
+
+/* Turn a returned image into a base64 data URI. If it is already a data: URI
+   (the b64_json path), use it as-is. If it is a plain URL, encode it client-side
+   with fetch + FileReader. If that fails (usually CORS), return the URL so the
+   coder can still reference it, accepting that the page is not fully self-contained. */
+async function toDataUri(src) {
+  if (!src) return "";
+  if (src.startsWith("data:")) return src;
+  try {
+    const resp = await fetch(src);
+    const blob = await resp.blob();
+    return await new Promise((res, rej) => {
+      const fr = new FileReader();
+      fr.onload = () => res(String(fr.result));
+      fr.onerror = () => rej(fr.error);
+      fr.readAsDataURL(blob);
+    });
+  } catch (_) { return src; }   // CORS or network: fall back to the raw URL
+}
+
+/* Put an asset (logo or generated image) into the coder's HTML. Three cases,
+   all graceful:
+   1. coder used the placeholder as a src  -> swap the token for the data URI
+   2. coder omitted it (but we have one)   -> inject fallbackTag after <body>
+   3. nothing to embed                      -> strip any stray placeholder so
+      there is never a broken image icon or leftover token.
+   fallbackTag may be "" to disable injection (then case 2 is skipped). */
+function swapAsset(html, token, dataUri, fallbackTag) {
+  if (!dataUri) {
+    return String(html).replace(new RegExp(`<img[^>]*${token}[^>]*>`, "gi"), "");
+  }
+  if (String(html).includes(token)) {
+    return String(html).split(token).join(dataUri);
+  }
+  if (!fallbackTag) return html;
+  if (/<body[^>]*>/i.test(html)) {
+    return String(html).replace(/(<body[^>]*>)/i, `$1\n${fallbackTag}`);
+  }
+  return /<[a-z!]/i.test(html) ? fallbackTag + "\n" + html : html;   // fragment: prepend only if it looks like markup
+}
+
+/* Pull the HTML out of a model reply's first fenced block (drops any prose the
+   model wrapped around it). Falls back to the whole string. */
+function extractCode(content) {
+  const m = /```(?:html)?\n?([\s\S]*?)```/i.exec(String(content));
+  return m ? m[1].replace(/\n$/, "") : String(content);
+}
+function isHtmlLike(s) {
+  return /<(?:!doctype|html|body|section|main|header|div|h[1-6]|ul|ol|table|style)\b/i.test(String(s));
+}
+function fenceHtml(h) { return "```html\n" + h + "\n```"; }
+
+/* Fallback tags for the deterministic asset embed (used when the model omitted
+   the placeholder token). */
+const LOGO_FALLBACK = `<div style="margin:0 0 16px;"><span style="display:inline-block;background:#ffffff;padding:8px 14px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.12);"><img src="${BRAND_LOGO_DATA_URI}" alt="Bramble+" style="height:44px;width:auto;display:block;" /></span></div>`;
+const imgFallback = (uri) => `<img src="${uri}" alt="Generated illustration" style="max-width:100%;height:auto;display:block;margin:16px auto;" />`;
+
+/* Swap BOTH placeholder tokens for their real base64 data URIs. This is the
+   LAST thing done, after every LLM step, so the heavy base64 never passes
+   through the coder / visual identity / QA models (which would corrupt it). */
+function embedAssets(html, cachedImg, includeLogo) {
+  let out = html;
+  if (includeLogo) out = swapAsset(out, BRAND_LOGO_TOKEN, BRAND_LOGO_DATA_URI, LOGO_FALLBACK);
+  out = swapAsset(out, SWOT_IMG_TOKEN, cachedImg, cachedImg ? imgFallback(cachedImg) : "");
+  return out;
+}
+
+/* ---- audit manifest ------------------------------------------------
+   A deterministic provenance record injected into the finished HTML: a run UUID
+   and timestamp visible in the footer, plus a collapsible "Run manifest" holding
+   the ordered agents (model, temperature, and a short hash of each system prompt)
+   and a machine-readable JSON copy. Built in code from the locked config, NOT by
+   the model, so it is authoritative. System prompts are hashed, not printed, so
+   the audit is verifiable without bloating the page or leaking the prompts. */
+function promptHash(s) {                 // FNV-1a 32-bit -> 8 hex chars; stable, not cryptographic
+  let h = 0x811c9dc5;
+  const str = String(s || "");
+  for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = (h * 0x01000193) >>> 0; }
+  return ("0000000" + h.toString(16)).slice(-8);
+}
+function buildManifest(cfg, meta) {
+  // ordered pipeline; each entry pulls its own config off cfg
+  const rows = [
+    ["orchestrator",           cfg.orch],
+    ["researcher",             cfg.resp],
+    ["data connector",         cfg.data],
+    ["image",                  cfg.image],
+    ["critic",                 cfg.critic],
+    ["brand voice",            cfg.voice],
+    ["brand visual identity",  cfg.visual],
+    ["coder",                  cfg.coder],
+    ["code QA",                cfg.qa]
+  ].filter(([, c]) => c).map(([name, c]) => ({
+    agent: name,
+    model: c.model || "",
+    temperature: (typeof c.temp === "number") ? c.temp : null,
+    system_prompt_sha: promptHash(c.system != null ? c.system : c.style)
+  }));
+  const json = {
+    run_id: meta.id,
+    generated_at: meta.at,
+    task: meta.task,
+    selected_agents: meta.selected,
+    data_sources: DATA_SOURCES,
+    agents: rows
+  };
+  const esc2 = s => String(s).replace(/[&<>]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;" }[c]));
+  const trows = rows.map(a =>
+    `<tr><td style="padding:2px 10px 2px 0;">${esc2(a.agent)}</td><td style="padding:2px 10px 2px 0;font-family:monospace;">${esc2(a.model)}</td><td style="padding:2px 10px 2px 0;">${a.temperature == null ? "-" : a.temperature}</td><td style="padding:2px 0;font-family:monospace;color:#889;">${a.system_prompt_sha}</td></tr>`
+  ).join("");
+  const jsonStr = JSON.stringify(json, null, 2).replace(/</g, "\\u003c");   // keep valid JSON; escaping < prevents a premature closing script tag
+  // NB: closing script tag is split so it cannot terminate THIS file's script block
+  return `
+<footer style="margin-top:40px;padding-top:14px;border-top:1px solid rgba(0,0,0,.12);font:11px/1.5 system-ui,-apple-system,sans-serif;color:#6b7280;">
+  <div>Run <code>${esc2(meta.id)}</code> &middot; ${esc2(meta.at)}</div>
+  <details style="margin-top:8px;">
+    <summary style="cursor:pointer;">Run manifest (provenance &amp; audit trace)</summary>
+    <div style="margin-top:10px;">
+      <div style="margin-bottom:8px;">Task: ${esc2(meta.task)}</div>
+      <div style="margin-bottom:8px;">Selected by orchestrator: ${esc2((meta.selected || []).join(", ") || "(none)")}</div>
+      <table style="border-collapse:collapse;margin-bottom:10px;"><thead><tr style="text-align:left;color:#889;"><th style="padding:2px 10px 2px 0;">agent</th><th style="padding:2px 10px 2px 0;">model</th><th style="padding:2px 10px 2px 0;">temp</th><th style="padding:2px 0;">prompt hash</th></tr></thead><tbody>${trows}</tbody></table>
+      <div style="margin-bottom:8px;">Data sources: ${DATA_SOURCES.map(esc2).join(", ")}</div>
+      <script type="application/json" data-run-manifest="1">${jsonStr}<` + `/script>
+    </div>
+  </details>
+</footer>`;
+}
+function injectManifest(html, snippet) {
+  if (!snippet) return html;
+  if (/<\/body>/i.test(html)) return html.replace(/<\/body>/i, snippet + "\n</body>");
+  return html + "\n" + snippet;
+}
+
+/* Replace embedded base64 image blobs with a short marker. Used ONLY when
+   remembering a deliverable for the next turn, so a ~100KB+ data URI never gets
+   fed back into later prompts. The displayed / downloaded page keeps the real image. */
+function stripDataUris(s) {
+  return String(s).replace(/data:image\/[a-z0-9.+-]+;base64,[A-Za-z0-9+/=\s]+/gi, "[embedded image]");
+}
+
+/* Pull source citations out of a completion. OpenRouter standardizes them as
+   choices[0].message.annotations[] with type "url_citation"; Perplexity also
+   sometimes returns a top-level "citations" array. Handle both, de-duped. */
+function extractCitations(json) {
+  const out = [], seen = new Set();
+  const push = (url, title) => {
+    if (url && !seen.has(url)) { seen.add(url); out.push({ url, title: title || "" }); }
+  };
+  const ann = json?.choices?.[0]?.message?.annotations;
+  if (Array.isArray(ann)) ann.forEach(a => {
+    if (a && a.type === "url_citation" && a.url_citation) push(a.url_citation.url, a.url_citation.title);
+  });
+  if (Array.isArray(json?.citations)) json.citations.forEach(c => {
+    if (typeof c === "string") push(c); else if (c && c.url) push(c.url, c.title);
+  });
+  return out;
+}
+
+function addBlock(acc, tag, badge) {
+  const b = el(`<div class="block" style="--acc: var(--${acc})">
+      <div class="bhead"><span>${tag}</span><span class="badge">${badge||""}</span><span class="spin-wrap"></span></div>
+      <div class="content dim">…</div>
+    </div>`);
+  b.querySelector(".spin-wrap").innerHTML = '<span class="spin"></span>';
+  trace.appendChild(b);
+  $("chat").scrollTop = $("chat").scrollHeight;
+  return b;
+}
+/* Render text, turning ```fenced``` code into styled boxes with a copy button. */
+function renderContent(container, text) {
+  container.textContent = "";
+  const re = /```(\w*)\n?([\s\S]*?)```/g;
+  let last = 0, m;
+  const addText = (t) => { if (t) container.appendChild(document.createTextNode(t)); };
+  while ((m = re.exec(text)) !== null) {
+    addText(text.slice(last, m.index));
+    const code = m[2].replace(/\n$/, "");
+    const lang = (m[1] || "").toLowerCase();
+    // HTML gets a Code/Preview toggle so students can see the coder's page rendered,
+    // not just the markup. Detect by fence language or a leading HTML-ish tag.
+    const isHtml = lang === "html"
+      || /^\s*<(?:!doctype|html|head|body|div|section|article|main|header|footer|nav|table|ul|ol|h[1-6]|p|svg|style)\b/i.test(code);
+    const toggle = isHtml
+      ? `<div class="codetoggle"><button type="button" class="ct-code">code</button><button type="button" class="ct-prev active">preview</button></div>`
+      : "";
+    // HTML defaults to the rendered preview; the raw <pre> starts hidden.
+    const preview = isHtml ? `<iframe class="codepreview" sandbox="allow-scripts"></iframe>` : "";
+    // HTML pages get a one-click "download + open": saves the page as a single
+    // self-contained .html file AND opens it in a new tab. One button, no steps.
+    const dl = isHtml
+      ? `<button type="button" class="codedl" title="Save this page as a file and open it in a new tab"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg><span>download + open</span></button>`
+      : "";
+    const box = el(`<div class="codebox"><div class="codebar"><span class="codelang">${esc(m[1] || "code")}</span><div class="codebtns">${toggle}${dl}<button type="button" class="codecopy"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg><span>copy</span></button></div></div><pre${isHtml ? " hidden" : ""}></pre>${preview}</div>`);
+    box.querySelector("pre").textContent = code;
+    box.querySelector(".codecopy").addEventListener("click", (e) => {
+      const btn = e.currentTarget, lbl = btn.querySelector("span");
+      navigator.clipboard.writeText(code).then(() => {
+        lbl.textContent = "copied ✓";
+        setTimeout(() => { lbl.textContent = "copy"; }, 1400);
+      }).catch(() => { lbl.textContent = "copy failed"; });
+    });
+    if (isHtml) {
+      const pre = box.querySelector("pre");
+      const frame = box.querySelector(".codepreview");
+      const bCode = box.querySelector(".ct-code");
+      const bPrev = box.querySelector(".ct-prev");
+      const bDl = box.querySelector(".codedl");
+      frame.srcdoc = code;                                     // preview is the default view — render immediately
+      // Download + open: one click saves the page as a single self-contained
+      // .html file and opens that same page in a new browser tab. The coder
+      // already inlines all CSS, so the downloaded file needs no other files.
+      if (bDl) bDl.addEventListener("click", () => {
+        const lbl = bDl.querySelector("span");
+        try {
+          const blob = new Blob([code], { type: "text/html" });
+          const url = URL.createObjectURL(blob);
+          const a = document.createElement("a");         // trigger the file download
+          a.href = url; a.download = "swot.html";
+          document.body.appendChild(a); a.click(); a.remove();
+          window.open(url, "_blank", "noopener");         // and open it rendered in a new tab
+          setTimeout(() => URL.revokeObjectURL(url), 60000); // free the blob once the tab has loaded
+          lbl.textContent = "downloaded ✓";
+          setTimeout(() => { lbl.textContent = "download + open"; }, 1600);
+        } catch (_) { lbl.textContent = "download failed"; }
+      });
+      bPrev.addEventListener("click", () => {
+        pre.hidden = true; frame.hidden = false;
+        bPrev.classList.add("active"); bCode.classList.remove("active");
+      });
+      bCode.addEventListener("click", () => {
+        pre.hidden = false; frame.hidden = true;
+        bCode.classList.add("active"); bPrev.classList.remove("active");
+      });
+    }
+    container.appendChild(box);
+    last = re.lastIndex;
+  }
+  addText(text.slice(last));
+}
+
+function finishBlock(b, text, io) {
+  b.querySelector(".spin-wrap").innerHTML = "";
+  const c = b.querySelector(".content");
+  c.classList.remove("dim");
+  renderContent(c, text);
+  if (io) {
+    const det = el(`<details class="inspect"><summary>inspect raw messages</summary>
+      <pre>REQUEST\n${esc(JSON.stringify(io.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(io.received, null, 2))}</pre></details>`);
+    b.appendChild(det);
+  }
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+function failBlock(b, msg) {
+  b.classList.add("err");
+  b.querySelector(".spin-wrap").innerHTML = "";
+  const c = b.querySelector(".content"); c.classList.remove("dim"); c.textContent = "✗ " + msg;
+}
+
+/* Render a structured critic verdict: accept/revise + score + assessment + fixes. */
+function renderCriticReview(b, review, io) {
+  b.querySelector(".spin-wrap").innerHTML = "";
+  const c = b.querySelector(".content"); c.classList.remove("dim"); c.innerHTML = "";
+  const accepted = review.verdict === "accept";
+  c.appendChild(el(`<div style="margin-bottom:7px;font-size:calc(11px * var(--fs))">` +
+      `<span style="color:${accepted ? "var(--ok)" : "var(--critic)"}">●</span> ` +
+      `verdict: <b style="color:var(--fg)">${accepted ? "ACCEPT" : "REVISE"}</b> ` +
+      `<span style="color:var(--fg-faint)">· score ${esc(String(review.score ?? "—"))}/10</span></div>`));
+  const assess = document.createElement("div");
+  assess.style.whiteSpace = "pre-wrap";
+  assess.textContent = review.assessment || "";
+  c.appendChild(assess);
+  if (Array.isArray(review.fixes) && review.fixes.length) {
+    const ul = el(`<ul style="margin:7px 0 0;padding-left:16px;color:var(--fg-dim);font-size:calc(11.5px * var(--fs));line-height:1.55"></ul>`);
+    review.fixes.forEach(f => { const li = document.createElement("li"); li.textContent = f; ul.appendChild(li); });
+    c.appendChild(ul);
+  }
+  if (io) b.appendChild(el(`<details class="inspect"><summary>inspect raw messages</summary>` +
+      `<pre>REQUEST\n${esc(JSON.stringify(io.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(io.received, null, 2))}</pre></details>`));
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+/* ---- export the whole run (every request + response) as JSON ------- */
+function appendExport(runLog) {
+  const bar = el(`<div class="exportbar">
+      <button type="button" class="exp exp-dl">⬇ export run as JSON</button>
+      <button type="button" class="exp ghost exp-copy">copy</button>
+      <span class="exp-note">share this so the prompts can be tweaked</span>
+    </div>`);
+  const text = () => JSON.stringify(runLog, null, 2);
+  bar.querySelector(".exp-dl").addEventListener("click", () => {
+    const url = URL.createObjectURL(new Blob([text()], { type: "application/json" }));
+    const a = document.createElement("a");
+    a.href = url; a.download = `glass-box-swot-run-${Date.now()}.json`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  });
+  bar.querySelector(".exp-copy").addEventListener("click", async (e) => {
+    try {
+      await navigator.clipboard.writeText(text());
+      e.target.textContent = "copied ✓";
+      setTimeout(() => { e.target.textContent = "copy"; }, 1500);
+    } catch (_) { e.target.textContent = "copy failed"; }
+  });
+  trace.appendChild(bar);
+  $("chat").scrollTop = $("chat").scrollHeight;
+}
+
+/* ---- the pipeline (hybrid orchestration) --------------------------- */
+let running = false;
+let savedConfig = null;   // the locked-in setup snapshot; set by "save agentic setup"
+let lastDeliverable = ""; // previous turn's final output — carried into the next run as memory (resets on refresh)
+let lastCitations = [];   // previous turn's researcher citations — so a later "render as HTML" turn keeps sources
+
+/* ---- coder gate ----------------------------------------------------
+   The coder must ONLY run when the user explicitly asks for a page, code,
+   or a rendering of the analysis. This regex is the single source of truth
+   for that intent. It gates the coder in two places below: (1) the planner's
+   allowed-agent enum, so the model cannot even select the coder, and
+   (2) a post-plan filter, in case a provider ignores the enum constraint. */
+const CODE_INTENT_RE = /\b(html|web\s?pages?|rendere?d?|rendering|code[rd]?|css|javascript|java\s?script|build\s+(?:the\s+|an?\s+)?(?:page|app|site|web\s?page|html)|make\s+(?:an?\s+)?(?:html|web\s?page|page)|as\s+(?:an?\s+)?(?:html|web\s?page|page)|styled\s+page|single[-\s]file)\b/i;
+function taskWantsCoder(t) { return CODE_INTENT_RE.test(t || ""); }
+
+async function run() {
+  if (running) return;
+  const task = $("taskInput").value.trim() || $("taskInput").placeholder;
+  if (!$("apiKey").value.trim()) { alert("Set your OpenRouter API key first."); return; }
+  if (!savedConfig) { alert("Save your agentic setup first."); return; }
+  $("taskInput").value = "";                          // clear the composer once the run actually starts
+  const wantsSwot = /\bswot\b/i.test(task);           // only frame the output as a SWOT when the task asks for one
+  const cfg = savedConfig;               // the run uses the LOCKED setup, not live inputs
+  const memory = lastDeliverable         // carry the previous turn's result so follow-ups resolve
+    ? `Earlier in this conversation, the agent system produced this result:\n\n${lastDeliverable}\n\n----------\n\n`
+    : "";
+
+  running = true; $("sendBtn").disabled = true;
+  // clear the empty-state on first run
+  const emptyEl = trace.querySelector(".empty"); if (emptyEl) emptyEl.remove();
+
+  trace.appendChild(el(`<div class="msg user">${esc(task)}</div>`));
+
+  // full transcript of every agent call — exported at the end
+  const runLog = {
+    id: (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : "run-" + Date.now().toString(36),
+    task,
+    default_model: $("defaultModel").value.trim(),
+    started_at: new Date().toISOString(),
+    steps: []
+  };
+  const logStep = (agent, r, extra) => runLog.steps.push(
+    Object.assign({ agent }, extra || {}, {
+      request: r ? r.sent : null,
+      response: r ? r.received : null
+    }));
+
+  let finalDeliverable = "";             // this run's final output, carried into the next turn
+  let allCitations = [];                 // researcher citations (hoisted so the finally block can persist them)
+  try {
+  // 1) ORCHESTRATOR -> plan + agent selection ----------------------
+  const orchBlock = addBlock("orch", "orchestrator · plan", "");
+  let plan = { plan: [], agents: ["data","research"] };
+  // Coder gate: computed once here so both the planner enum (hard gate) and
+  // the post-plan filter (soft backstop) below share the same decision.
+  const coderAllowed = taskWantsCoder(task);
+  try {
+    // constrain the planner to strict JSON, and to only the connected agents.
+    // Coder gate (hard): only expose "coder" to the planner when the task
+    // explicitly asks for code / a page / a rendering. Otherwise it is
+    // removed from the enum, so the planner cannot choose it at all.
+    const agentEnum = [...cfg.connected].filter(k => k !== "coder" || coderAllowed);
+    if (cfg.visual && cfg.visual.enabled) agentEnum.push("brand_visual");   // let the orchestrator genuinely pick these
+    if (cfg.qa && cfg.qa.enabled) agentEnum.push("code_qa");
+    const r = await callModel({
+      model: cfg.orch.model,
+      system: cfg.orch.system,
+      user: memory + task,
+      temperature: cfg.orch.temp,
+      responseFormat: {
+        type: "json_schema",
+        json_schema: {
+          name: "orchestrator_plan",
+          strict: true,
+          schema: {
+            type: "object",
+            additionalProperties: false,
+            required: ["plan", "agents"],
+            properties: {
+              plan: { type: "array", items: { type: "string" } },
+              agents: { type: "array", items: agentEnum.length ? { type: "string", enum: agentEnum } : { type: "string" } }
+            }
+          }
+        }
+      }
+    });
+    try { plan = JSON.parse(r.content.match(/\{[\s\S]*\}/)[0]); } catch (_) {}
+    // Backstop for visible agency: the coder's utility agents always run with it
+    // (when enabled), so guarantee they appear in the plan even if the model
+    // forgot to list them. This keeps the displayed plan honest about what runs.
+    if ((plan.agents || []).includes("coder")) {
+      plan.agents = plan.agents.slice();
+      if (cfg.visual && cfg.visual.enabled && !plan.agents.includes("brand_visual")) plan.agents.push("brand_visual");
+      if (cfg.qa && cfg.qa.enabled && !plan.agents.includes("code_qa")) plan.agents.push("code_qa");
+    }
+    logStep("orchestrator.plan", r, { parsed_plan: plan });
+    const steps = (plan.plan || []).map(s =>
+      `<li><span class="mk">▸</span> ${esc(s)}</li>`).join("");
+    const chosen = (plan.agents || []).join(", ") || "(none)";
+    orchBlock.querySelector(".spin-wrap").innerHTML = "";
+    const c = orchBlock.querySelector(".content");
+    c.classList.remove("dim");
+    c.innerHTML = `<ul class="planlist">${steps}</ul>
+        <div style="margin-top:6px;color:var(--fg-faint);font-size:calc(11px * var(--fs))">agents selected: <code>${esc(chosen)}</code></div>`;
+    orchBlock.appendChild(el(`<details class="inspect"><summary>inspect raw messages</summary>
+      <pre>REQUEST\n${esc(JSON.stringify(r.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(r.received, null, 2))}</pre></details>`));
+  } catch (e) { failBlock(orchBlock, e.message); return; }
+
+  const wants = new Set(plan.agents || ["data","research"]);
+  // Coder gate (soft backstop): if a provider ignored the enum and the
+  // planner emitted "coder" anyway, drop it unless the task asked for code.
+  if (!coderAllowed) wants.delete("coder");
+  const connected = cfg.connected;
+  let dataFindings = "", webFindings = "", coderFindings = "";
+
+  // ROUTE: DIRECT ANSWER -------------------------------------------
+  // The orchestrator selected no worker agents, so this is a simple question
+  // that needs no internal data or web research. Answer it directly with the
+  // orchestrator model, then (if a brand voice is set) pass it through the
+  // brand voice. Skip the whole research / synthesis / critic / coder pipeline.
+  const WORKER_KEYS = ["data", "research", "image", "coder"];
+  const noWorkers = !WORKER_KEYS.some(k => wants.has(k));
+  if (noWorkers) {
+    const ansBlock = addBlock("orch", "orchestrator · direct answer", "");
+    let answer = "";
+    try {
+      const r = await callModel({
+        model: cfg.orch.model,
+        system: "You are the ORCHESTRATOR answering the user directly. No worker agents were needed for this request. Answer the user's question clearly and accurately from your own knowledge and any earlier conversation context provided. Output plain markdown prose only. Do not produce HTML, code, or agent scaffolding.",
+        user: memory + task,
+        temperature: cfg.orch.temp
+      });
+      answer = r.content;
+      finalDeliverable = answer;
+      logStep("orchestrator.direct_answer", r, {});
+      finishBlock(ansBlock, r.content, r);
+    } catch (e) { failBlock(ansBlock, e.message); return; }
+
+    // brand voice rewrite: only when a voice prompt is actually set, so a
+    // plain answer is not distorted by an empty-voice rewrite.
+    if (cfg.voice && (cfg.voice.system || "").trim()) {
+      const vBlock = addBlock("voice", "brand voice · final answer", "");
+      try {
+        const r = await callModel({
+          model: cfg.voice.model,
+          system: cfg.voice.system + "\n\n(Rewrite the tone only. Keep every fact. Do NOT add a SWOT structure or Strengths/Weaknesses/Opportunities/Threats sections. Output prose only. Do NOT produce HTML, code, or a web page.)",
+          user: answer,
+          temperature: cfg.voice.temp
+        });
+        finalDeliverable = r.content;
+        logStep("brand_voice", r, {});
+        finishBlock(vBlock, r.content, r);
+      } catch (e) { failBlock(vBlock, e.message); logStep("brand_voice", null, { error: e.message }); }
+    }
+    return;   // finally block still runs and persists the deliverable
+  }
+
+  // 2) WORKER AGENTS (parallel) — run only if the orchestrator picked
+  //    them AND they're connected in the connections box
+  const tasks = [];
+
+  if (wants.has("data") && connected.has("data")) {
+    const b = addBlock("data", "data connector", "your data");
+    tasks.push((async () => {
+      try {
+        const urls = cfg.data.urls;
+        let corpus = "";
+        for (const u of urls) {
+          // Read from the embedded snapshot (no network / CORS). See DATA_SNAPSHOTS.
+          const txt = DATA_SNAPSHOTS[u] || "";
+          corpus += `\n--- ${u} ---\n${txt.slice(0, 20000)}\n`;
+        }
+        const r = await callModel({
+          model: cfg.data.model,
+          system: cfg.data.system,
+          user: memory + `Subject/task: ${task}\n\nReport your findings as concise prose or markdown notes only. Do NOT output HTML, code, or a full web page even if the task asks for one — a later coder step handles any rendering.\n\nRAW INTERNAL DATA:\n${corpus}`,
+          temperature: cfg.data.temp
+        });
+        dataFindings = r.content;
+        logStep("data_connector", r, { urls });
+        finishBlock(b, r.content, r);
+      } catch (e) { failBlock(b, e.message); logStep("data_connector", null, { error: e.message }); }
+    })());
+  }
+
+  if (wants.has("research") && connected.has("research")) {
+    const b = addBlock("resp", "researcher", cfg.resp.model);
+    tasks.push((async () => {
+      try {
+        const r = await callModel({
+          model: cfg.resp.model,
+          system: cfg.resp.system,
+          user: memory + `Analyze the external environment for: ${task}\n\nReport your findings as concise prose or markdown notes with citations. Do NOT output HTML, code, or a full web page even if the task asks for one — a later coder step handles any rendering.`,
+          temperature: cfg.resp.temp
+        });
+        const cites = extractCitations(r.received);
+
+        // Fold citations into the findings text so the synthesis + voice
+        // agents downstream can keep them in the final report.
+        let findings = r.content;
+        if (cites.length) {
+          findings += "\n\nSOURCES:\n" + cites
+            .map((c, i) => `[${i + 1}] ${c.title ? c.title + " — " : ""}${c.url}`).join("\n");
+        }
+        webFindings = findings;
+        allCitations = cites;   // hand the structured sources to the final HTML step
+        logStep("researcher", r, { citations: cites });
+
+        // Render: analysis text, then a clickable source list, then raw inspector.
+        b.querySelector(".spin-wrap").innerHTML = "";
+        const cEl = b.querySelector(".content"); cEl.classList.remove("dim");
+        cEl.textContent = r.content;
+        if (cites.length) {
+          const cd = el(`<div class="cites"><div class="cites-h">sources · ${cites.length}</div></div>`);
+          cites.forEach((c, i) => cd.appendChild(el(
+            `<a class="cite" target="_blank" rel="noopener" href="${esc(c.url)}"><span class="n">[${i + 1}]</span>${esc(c.title || c.url)}</a>`)));
+          b.appendChild(cd);
+        }
+        b.appendChild(el(`<details class="inspect"><summary>inspect raw messages</summary>
+          <pre>REQUEST\n${esc(JSON.stringify(r.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(r.received, null, 2))}</pre></details>`));
+        $("chat").scrollTop = $("chat").scrollHeight;
+      } catch (e) { failBlock(b, e.message); logStep("researcher", null, { error: e.message }); }
+    })());
+  }
+
+  // NOTE: the coder is intentionally NOT run here in parallel. It runs LAST
+  // (step 5, below) so it can consume the finished, critic-reviewed SWOT and
+  // the researcher's citations and render them as the final HTML deliverable.
+
+  if (wants.has("image") && connected.has("image")) {
+    const b = addBlock("image", "image", cfg.image.model);
+    tasks.push((async () => {
+      try {
+        const style = (cfg.image.style || "").trim();
+        // Brand voice into the image: a built-in preset contributes its thematic
+        // motif var; a custom voice contributes its text only if the user opted in.
+        const vp = cfg.voice && cfg.voice.preset;
+        let brandImg = "";
+        if (vp && VOICE_PRESETS[vp] && VOICE_PRESETS[vp].image) brandImg = VOICE_PRESETS[vp].image;
+        else if (!vp && cfg.voice && cfg.voice.includeCustomInImage && (cfg.voice.system || "").trim()) brandImg = cfg.voice.system.trim();
+        // Blend: the user's style is the overall aesthetic and medium; the brand
+        // contributes thematic elements to weave in. So "synthwave" stays the look
+        // while a pirate voice adds ship/rope/compass motifs -> a synthwave pirate ship.
+        let prompt;
+        if (style && brandImg) prompt = `Overall visual style and medium: ${style}.\n\nThematic and brand elements to incorporate within that style: ${brandImg}\n\nSubject: ${task}`;
+        else if (style) prompt = `${style}\n\n${task}`;
+        else if (brandImg) prompt = `${brandImg}\n\n${task}`;
+        else prompt = task;
+        const r = await callImage({ model: cfg.image.model, prompt, size: cfg.image.size });
+        const cleanReceived = stripB64(r.received);
+        logStep("image", { sent: r.sent, received: cleanReceived }, { images: r.images.length });
+        b.querySelector(".spin-wrap").innerHTML = "";
+        const cEl = b.querySelector(".content"); cEl.classList.remove("dim");
+        cEl.textContent = r.images.length ? `generated ${r.images.length} image(s)` : (r.content || "(no image returned)");
+        r.images.forEach(src => b.appendChild(el(`<img class="genimg" src="${src}" alt="generated image" />`)));
+        // Cache ONLY the first image, as a base64 data URI, for the coder to embed
+        // later. Most-recent wins. Encoding happens client-side in toDataUri().
+        if (r.images.length) { cacheImage(await toDataUri(r.images[0])); }
+        b.appendChild(el(`<details class="inspect"><summary>inspect raw messages</summary>
+          <pre>REQUEST\n${esc(JSON.stringify(r.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(cleanReceived, null, 2))}</pre></details>`));
+        $("chat").scrollTop = $("chat").scrollHeight;
+      } catch (e) { failBlock(b, e.message); logStep("image", null, { error: e.message }); }
+    })());
+  }
+
+  await Promise.all(tasks);
+
+  // Synthesis + brand voice only make sense for a PROSE report (SWOT-style).
+  // Pure code or image tasks skip them so the voice agent never rewrites code —
+  // that worker's own output is the deliverable.
+  if (dataFindings || webFindings) {
+
+  // 3) ORCHESTRATOR synthesis -> single report ---------------------
+  const synBlock = addBlock("orch", "orchestrator · synthesis", "");
+  let report = "";
+  try {
+    const r = await callModel({
+      model: cfg.orch.model,
+      system: wantsSwot
+        ? "You are the ORCHESTRATOR. Combine the agent findings into a SWOT analysis with four labeled sections (Strengths, Weaknesses, Opportunities, Threats). Use only the findings provided. Preserve any [n] citation markers from the findings. Output plain markdown prose only, never HTML, code, or a full web page, even if the task asks for a webpage; a later coder step handles rendering."
+        : "You are the ORCHESTRATOR. Combine the agent findings into one clear, well-structured research summary for the user's task. Do NOT use SWOT framing or Strengths/Weaknesses/Opportunities/Threats sections; the user did not ask for a SWOT. Use only the findings provided. Preserve any [n] citation markers from the findings. Output plain markdown prose only, never HTML, code, or a full web page, even if the task asks for a webpage; a later coder step handles rendering.",
+      user: memory + `Task: ${task}\n\nINTERNAL (data connector):\n${dataFindings || "(none)"}\n\nEXTERNAL (researcher):\n${webFindings || "(none)"}`,
+      temperature: cfg.orch.temp
+    });
+    report = r.content;
+    finalDeliverable = report;
+    logStep("orchestrator.synthesis", r, {});
+    finishBlock(synBlock, r.content, r);
+  } catch (e) { failBlock(synBlock, e.message); return; }
+
+  // 3b) CRITIC ⇄ REVISE loop --------------------------------------
+  //     Sequential reflection: critic reviews the draft → if it says "revise",
+  //     the orchestrator produces a revised draft → critic reviews again …
+  //     until the critic accepts (or MAX_ROUNDS is hit). Each pass is its own
+  //     block so the whole response>critic>revised>critic>… loop is visible.
+  if (connected.has("critic")) {
+    const MAX_ROUNDS = 3;                 // safety cap so the loop always terminates
+    for (let round = 1; round <= MAX_ROUNDS; round++) {
+      // -- critic reviews the CURRENT report, returning a structured verdict --
+      const critBlock = addBlock("critic", "critic · review", `round ${round}`);
+      let review = null, cr = null;
+      try {
+        cr = await callModel({
+          model: cfg.critic.model,
+          system: cfg.critic.system,
+          user: (wantsSwot ? "" : "IMPORTANT: This deliverable is a general research report, NOT a SWOT analysis. The user did not ask for a SWOT. Evaluate it for grounding, coverage, and accuracy against the findings. Do NOT require, penalize, or even mention missing Strengths/Weaknesses/Opportunities/Threats sections.\n\n") + `Task: ${task}\n\nDRAFT REPORT TO REVIEW:\n${report}\n\nSOURCE FINDINGS IT SHOULD BE GROUNDED IN:\nINTERNAL (data connector):\n${dataFindings || "(none)"}\n\nEXTERNAL (researcher):\n${webFindings || "(none)"}\n\nReturn ONLY JSON: {"verdict":"accept"|"revise","score":<1-10 integer>,"assessment":"<your written review>","fixes":["concrete edit", …]}`,
+          temperature: cfg.critic.temp,
+          responseFormat: {
+            type: "json_schema",
+            json_schema: {
+              name: "critic_review", strict: true,
+              schema: {
+                type: "object", additionalProperties: false,
+                required: ["verdict", "score", "assessment", "fixes"],
+                properties: {
+                  verdict:    { type: "string", enum: ["accept", "revise"] },
+                  score:      { type: "integer" },
+                  assessment: { type: "string" },
+                  fixes:      { type: "array", items: { type: "string" } }
+                }
+              }
+            }
+          }
+        });
+        try { review = JSON.parse(cr.content.match(/\{[\s\S]*\}/)[0]); } catch (_) {}
+        if (!review) {                    // model couldn't emit JSON — infer a verdict from the prose
+          const txt = cr.content || "";
+          const wantsRevise = /\brevise\b|\breject\b|needs[- ]work/i.test(txt) && !/\baccept\b|\bship\b|\bpass\b/i.test(txt);
+          review = { verdict: wantsRevise ? "revise" : "accept", score: null, assessment: txt, fixes: [] };
+        }
+        renderCriticReview(critBlock, review, cr);
+        logStep(`critic.round_${round}`, cr, { review });
+      } catch (e) { failBlock(critBlock, e.message); logStep(`critic.round_${round}`, null, { error: e.message }); break; }
+
+      // -- stop on acceptance, or once we've used our last round --
+      if (review.verdict === "accept" || round === MAX_ROUNDS) break;
+
+      // -- orchestrator revises the draft using the critic's feedback --
+      const revBlock = addBlock("orch", "orchestrator · revision", `round ${round}`);
+      try {
+        const rr = await callModel({
+          model: cfg.orch.model,
+          system: wantsSwot
+            ? "You are the ORCHESTRATOR revising a draft SWOT using critic feedback. Apply the fixes, stay grounded in the findings, and keep the four labeled sections (Strengths, Weaknesses, Opportunities, Threats). Preserve any [n] citation markers. Return ONLY the revised report as plain markdown prose, no preamble, and never HTML, code, or a web page even if the task asks for one; a later coder step handles rendering."
+            : "You are the ORCHESTRATOR revising a draft research report using critic feedback. Apply the useful fixes and stay grounded in the findings, but keep it a clear research report: do NOT impose a SWOT structure, and ignore any feedback asking for Strengths/Weaknesses/Opportunities/Threats sections, since the user did not ask for a SWOT. Preserve any [n] citation markers. Return ONLY the revised report as plain markdown prose, no preamble, and never HTML, code, or a web page even if the task asks for one; a later coder step handles rendering.",
+          user: `Task: ${task}\n\nCURRENT DRAFT:\n${report}\n\nCRITIC FEEDBACK (score ${review.score ?? "—"}/10):\n${review.assessment || ""}\n\nFIXES TO APPLY:\n${(review.fixes || []).map(f => "- " + f).join("\n") || "(none listed)"}\n\nSOURCE FINDINGS:\nINTERNAL:\n${dataFindings || "(none)"}\n\nEXTERNAL:\n${webFindings || "(none)"}`,
+          temperature: cfg.orch.temp
+        });
+        report = rr.content;              // the revised draft becomes the current report
+        finalDeliverable = report;
+        logStep(`orchestrator.revision_${round}`, rr, {});
+        finishBlock(revBlock, rr.content, rr);
+      } catch (e) { failBlock(revBlock, e.message); logStep(`orchestrator.revision_${round}`, null, { error: e.message }); break; }
+    }
+  }
+
+  // 4) BRAND VOICE rewrite -----------------------------------------
+  const vBlock = addBlock("voice", "brand voice · final report", "");
+  try {
+    const r = await callModel({
+      model: cfg.voice.model,
+      system: cfg.voice.system + "\n\n(Rewrite the tone only. Keep every fact, any [n] citation markers, and the report's existing structure." + (wantsSwot ? "" : " Do NOT add or impose a SWOT structure or Strengths/Weaknesses/Opportunities/Threats sections; the report is not a SWOT.") + " Output prose only. Do NOT produce HTML, code, or a web page.)",
+      user: report,
+      temperature: cfg.voice.temp
+    });
+    finalDeliverable = r.content;
+    logStep("brand_voice", r, {});
+    finishBlock(vBlock, r.content, r);
+  } catch (e) { failBlock(vBlock, e.message); logStep("brand_voice", null, { error: e.message }); }
+  }
+
+  // 5) CODER — FINAL STEP: render the finished SWOT as the HTML deliverable.
+  //    Runs LAST, so it consumes the synthesized + critic-reviewed + voiced
+  //    report AND the researcher's citations. When there is a finished report,
+  //    the coder is told to render it (sources included) as one HTML document,
+  //    and that HTML becomes the run's final output. With no upstream findings
+  //    (a pure code task) it behaves like before: just memory + task.
+  if (wants.has("coder") && connected.has("coder")) {
+    // Prefer THIS turn's freshly synthesized+vetted report; otherwise fall back
+    // to the PREVIOUS turn's deliverable so "now render it as HTML" just formats
+    // what was already gathered and vetted (no need to re-run data/research).
+    const finishedReport = finalDeliverable || lastDeliverable || "";
+    const citations = allCitations.length ? allCitations : lastCitations;
+    const cachedImg = getCachedImage();   // embed this if present; stay graceful if not
+    const imgInstruction = cachedImg
+      ? `\n\nAN IMAGE IS AVAILABLE for this page. Include it exactly once using this EXACT placeholder as the src, and do not change the placeholder text or paste any base64 yourself:\n<img src="${SWOT_IMG_TOKEN}" alt="Generated illustration" style="max-width:100%;height:auto;" />\nPlace it near the top of the page.`
+      : "";
+    const b = addBlock("coder", finishedReport ? "coder · HTML draft" : "coder · code", cfg.coder.model);
+    // Static Bramble+ logo: always placed in the header of the SWOT HTML deliverable.
+    const logoInstruction = finishedReport
+      ? `\n\nBRAND HEADER: put the Bramble+ logo at the very top of the page (in the header) using this EXACT snippet, do not change the placeholder text. Keep the white pill wrapper so the logo reads on any background:\n<span style="display:inline-block;background:#ffffff;padding:8px 14px;border-radius:12px;box-shadow:0 1px 3px rgba(0,0,0,.12);"><img src="${BRAND_LOGO_TOKEN}" alt="Bramble+" style="height:44px;width:auto;display:block;" /></span>`
+      : "";
+    try {
+      let coderUser;
+      if (finishedReport) {
+        const srcList = citations.length
+          ? citations.map((c, i) => `[${i + 1}] ${c.title ? c.title + ": " : ""}${c.url}`).join("\n")
+          : "";
+        const srcBlock = srcList ? "\nCITATIONS:\n" + srcList : "";
+        const noSrcNote = srcList ? "" : "\n- If no citations are provided, omit the Sources section.";
+        coderUser = memory + (wantsSwot
+? `Render the following finished SWOT analysis as ONE self-contained HTML document (all CSS inline, no external dependencies). This HTML is the FINAL deliverable.
+- Show all four SWOT sections, clearly labelled: Strengths, Weaknesses, Opportunities, Threats.
+- Preserve the wording and every fact. Do not invent new claims.
+- End with a "Sources" section listing the citations below as clickable links (<a href="URL" target="_blank" rel="noopener">), numbered to match any [n] markers in the text.${noSrcNote}
+- Return the full page in a single \`\`\`html fenced code block.
+
+FINISHED SWOT:
+${finishedReport}
+${srcBlock}`
+: `Render the following finished report as ONE self-contained HTML document (all CSS inline, no external dependencies). This HTML is the FINAL deliverable.
+- Preserve the report's own structure, headings, wording, and every fact. Do not invent new claims and do not impose a SWOT structure.
+- End with a "Sources" section listing the citations below as clickable links (<a href="URL" target="_blank" rel="noopener">), numbered to match any [n] markers in the text.${noSrcNote}
+- Return the full page in a single \`\`\`html fenced code block.
+
+FINISHED REPORT:
+${finishedReport}
+${srcBlock}`) + logoInstruction + imgInstruction;
+      } else {
+        coderUser = memory + task + imgInstruction;   // pure code task — original behaviour, plus image if one is cached
+      }
+      const r = await callModel({
+        model: cfg.coder.model,
+        system: cfg.coder.system,
+        user: coderUser,
+        temperature: cfg.coder.temp
+      });
+      // Keep the placeholder tokens in `workingHtml` all the way through the LLM
+      // chain (coder -> visual identity -> QA). Only embed the real base64 for
+      // DISPLAY of each block and for the final deliverable, never in the text
+      // handed to the next model.
+      let workingHtml = extractCode(r.content);
+      const htmlMode = !!finishedReport || isHtmlLike(workingHtml);
+      const manifest = buildManifest(cfg, { id: runLog.id, at: runLog.started_at, task, selected: (plan.agents || []) });
+      const finalize = () => {
+        finalDeliverable = htmlMode
+          ? fenceHtml(injectManifest(embedAssets(workingHtml, cachedImg, !!finishedReport), manifest))
+          : embedAssets(r.content, cachedImg, false);
+        coderFindings = finalDeliverable;
+        return finalDeliverable;
+      };
+      logStep("coder", r, { grounded: !!finishedReport, citations: citations.length, image: !!cachedImg, logo: !!finishedReport });
+      finishBlock(b, finalize(), r);
+
+      // 6) BRAND VISUAL IDENTITY: restyle the HTML (tokens still placeholders).
+      if (htmlMode && cfg.visual && cfg.visual.enabled) {
+        // Cross-agent theme: carry the same aesthetic as the image and voice into
+        // the page styling, so the deliverable reads as one themed artifact (for
+        // example a pirate + Dutch-masters look) rather than default brand colors.
+        const themeBits = [];
+        const istyle = (cfg.image && cfg.image.style || "").trim();
+        if (istyle) themeBits.push(istyle);
+        const vpk = cfg.voice && cfg.voice.preset;
+        if (vpk && VOICE_PRESETS[vpk] && VOICE_PRESETS[vpk].image) themeBits.push(VOICE_PRESETS[vpk].image);
+        else if (cfg.voice && (cfg.voice.system || "").trim()) themeBits.push(cfg.voice.system.trim());
+        const themeBrief = themeBits.join("; ");
+        // An explicit style preset (from the dropdown) is already baked into the
+        // visual identity system prompt and takes precedence, so we do not also
+        // push the auto theme direction, which would fight it.
+        const themePrefix = (themeBrief && !(cfg.visual && cfg.visual.preset)) ? `THEME DIRECTION (make this the driving aesthetic, blended with the brand): ${themeBrief}\n\n` : "";
+        const vb = addBlock("visual", "brand visual identity · restyle", cfg.visual.model);
+        try {
+          const vr = await callModel({
+            model: cfg.visual.model,
+            system: cfg.visual.system,
+            user: themePrefix + "Restyle this HTML page for visual identity. Return the FULL page in one ```html block, preserving all text and any placeholder image tags.\n\n```html\n" + workingHtml + "\n```",
+            temperature: cfg.visual.temp
+          });
+          const styled = extractCode(vr.content);
+          if (styled && styled.trim()) workingHtml = styled;
+          logStep("brand_visual", vr, {});
+          finishBlock(vb, finalize(), vr);
+        } catch (e) { failBlock(vb, e.message); logStep("brand_visual", null, { error: e.message }); }
+      }
+
+      // 7) CODE QA: validate + repair the (possibly restyled) HTML. Automatic.
+      if (htmlMode && cfg.qa && cfg.qa.enabled) {
+        const qb = addBlock("qa", "code QA · review", cfg.qa.model);
+        try {
+          const qr = await callModel({
+            model: cfg.qa.model,
+            system: cfg.qa.system,
+            user: "Review and repair this HTML if needed. Return the FULL page in one ```html block, preserving all text and any placeholder image tags.\n\n```html\n" + workingHtml + "\n```",
+            temperature: cfg.qa.temp
+          });
+          const fixed = extractCode(qr.content);
+          if (fixed && fixed.trim()) workingHtml = fixed;
+          logStep("code_qa", qr, {});
+          finishBlock(qb, finalize(), qr);
+        } catch (e) { failBlock(qb, e.message); logStep("code_qa", null, { error: e.message }); }
+      }
+    } catch (e) { failBlock(b, e.message); logStep("coder", null, { error: e.message }); }
+  }
+  } finally {
+    runLog.finished_at = new Date().toISOString();
+    if (finalDeliverable) lastDeliverable = stripDataUris(finalDeliverable);   // remember for the next turn, minus any base64
+    if (allCitations.length) lastCitations = allCitations;      // remember sources for a later "render as HTML" turn
+    $("memChip").hidden = !lastDeliverable;                     // show the memory indicator once active
+    appendExport(runLog);
+    running = false; $("sendBtn").disabled = false;
+  }
+}
+
+$("sendBtn").addEventListener("click", run);
+$("taskInput").addEventListener("keydown", e => { if (e.key === "Enter") run(); });
+
+/* ---- save / lock the agentic setup --------------------------------
+   The chat runs against a SNAPSHOT taken when the student clicks save.
+   Editing the setup afterwards does nothing until they save again. */
+function snapshotSetup() {
+  const dm = $("defaultModel").value.trim() || "google/gemini-3.5-flash-lite";
+  const m = (id) => ($(id).value.trim() || dm);
+  const t = (id) => parseFloat($(id).value);
+  return {
+    orch:  { system: $("p-orch").value,  model: m("m-orch"),  temp: t("t-orch") },
+    resp:  { system: $("p-resp").value,  model: m("m-resp"),  temp: t("t-resp") },
+    data:  { system: $("p-data").value,  model: m("m-data"),  temp: t("t-data"), urls: getUrls() },
+    coder: { system: $("p-coder").value, model: m("m-coder"), temp: t("t-coder") },
+    image: { style:  $("p-image").value, model: ($("m-image").value.trim() || "qwen/qwen-image-3"), size: "512x512" },
+    critic:{ system: $("p-critic").value, model: m("m-critic"), temp: t("t-critic") },
+    voice: { system: $("p-voice").value, model: m("m-voice"), temp: t("t-voice"), preset: $("voicePreset").value, includeCustomInImage: !!($("imgBrandCustom") && $("imgBrandCustom").checked) },
+    visual:{ system: $("p-visual").value, model: m("m-visual"), temp: t("t-visual"), enabled: !($("en-visual")) || $("en-visual").checked, preset: ($("visualPreset") ? $("visualPreset").value : "") },
+    qa:    { system: $("p-qa").value,    model: m("m-qa"),    temp: t("t-qa"),    enabled: !($("en-qa")) || $("en-qa").checked },
+    connected: new Set(connectedKeys())
+  };
+}
+function markDirty() {
+  if (!savedConfig) return;                 // before first save, keep the intro messaging
+  $("saveBtn").classList.remove("saved");
+  $("saveBtn").textContent = "save changes";
+  $("saveNote").classList.add("dirty");
+  $("saveNote").textContent = "unsaved changes — save to apply them to the chat";
+}
+function saveSetup() {
+  savedConfig = snapshotSetup();
+  const btn = $("saveBtn"), note = $("saveNote");
+  btn.classList.add("saved"); btn.textContent = "✓ setup saved";
+  note.classList.remove("dirty"); note.textContent = "locked in — head to the chat →";
+  $("taskInput").disabled = false; $("sendBtn").disabled = false;   // unlock chat
+  clearTimeout(saveSetup._t);
+  saveSetup._t = setTimeout(() => {
+    if (!$("saveNote").classList.contains("dirty")) { btn.classList.remove("saved"); btn.textContent = "save agentic setup"; }
+  }, 1600);
+}
+$("saveBtn").addEventListener("click", saveSetup);
+["input", "change"].forEach(ev => $("canvas").addEventListener(ev, markDirty));
+
+/* ---- collapse the setup panel (focus mode) ------------------------- */
+function setCanvasCollapsed(collapsed) {
+  document.body.classList.toggle("canvas-collapsed", collapsed);
+  const t = $("toggleCanvas");
+  t.querySelector(".navtoggle-ico").textContent = collapsed ? "⟩" : "⟨";
+  t.title = collapsed ? "Show setup panel" : "Collapse setup panel";
+}
+$("toggleCanvas").addEventListener("click", () => {
+  const collapsed = !document.body.classList.contains("canvas-collapsed");
+  setCanvasCollapsed(collapsed);
+  lsSet("gbswot2:canvasCollapsed", collapsed ? "1" : "0");
+});
+
+loadState();
+</script>
+</body>
+</html>
