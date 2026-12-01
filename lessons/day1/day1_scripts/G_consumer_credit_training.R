@@ -1,5 +1,5 @@
 #' Author: Ted Kwartler
-#' Date: Apr 6, 2026
+#' Date: Dec 11, 2026
 #' Purpose: Lending Club Modeling, Cross Validation
 #' 
 
@@ -41,7 +41,7 @@ dataPlan <- designTreatmentsC(dframe        = prepData,
 # Apply to xVars
 treatedX <- prepare(dataPlan, nonPrepData)
 
-# Partition to avoid over fitting
+# Partition to avoid overfitting
 set.seed(2022)
 idx        <- sample(1:nrow(treatedX),.8*nrow(treatedX))
 training   <- treatedX[idx,]
@@ -56,7 +56,7 @@ crtl <- trainControl(method      = "cv",
                      number      = 3, 
                      verboseIter = TRUE)
 
-# Fit lm model using 3-fold CV: model
+# Fit a logistic regression (glm) using 3-fold CV
 fit3 <- train(as.factor(y) ~ ., 
               data      = training,
               method    = "glm",
@@ -69,8 +69,9 @@ preds <- predict(fit3, training)
 table(preds, training$y)
 MLmetrics::Accuracy(preds, training$y)
 
-# what happens when we put in original data?
-newPreds <- predict(fit3, df)
+# What happens when we put in the original data? This errors on purpose: the
+# model expects the treated columns. try() lets the rest of the script run.
+newPreds <- try(predict(fit3, df))
 
 # Remember to use the treated version of the data
 newPreds <- predict(fit3, validation)
@@ -96,8 +97,12 @@ summary(chk$probs.1)
 
 # Depending on the amount of your portfolio and what we learned you may want to increase the cutoff to optimize payoff not overall accuracy
 losingMoney$highCutoff <- ifelse(losingMoney$probs.1 > 0.98,1,0)
-highThreshold <- table(losingMoney$highCutoff, validation$y) #704 is now 55, much less chance of getting it wrong
-highThreshold # more like 10 correctly identified and only 1 misidentified
+highThreshold <- table(losingMoney$highCutoff, validation$y)
+highThreshold # compare to the 0.5 cutoff table above: far fewer funded notes that charge off, but far fewer notes funded overall
 MLmetrics::Accuracy(losingMoney$highCutoff, validation$y)
+
+## Save the model object & variable treatment plan to your personal folder
+saveRDS(fit3, 'personalFiles/lendingClub_glm.rds')
+saveRDS(dataPlan, 'personalFiles/lendingClub_dataPlan.rds')
 
 # End

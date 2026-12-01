@@ -1,5 +1,5 @@
 #' Author: Ted Kwartler
-#' Date: Apr 6, 2026
+#' Date: Dec 12, 2026
 #' Purpose: Lending Club score notes and visualize
 #' 
 
@@ -31,7 +31,7 @@ df    <- df[,keeps]
 df$revol_util <- as.numeric(gsub('%', '', df$revol_util))
 df$int_rate   <- as.numeric(gsub('%', '', df$int_rate))
 df$term       <- as.numeric(gsub(' months','',df$term))
-newNotes$revol_bal <- as.numeric(gsub('%', '', newNotes$revol_bal))
+newNotes$revol_util <- as.numeric(gsub('%', '', newNotes$revol_util))
 newNotes$int_rate  <- as.numeric(gsub('%', '', newNotes$int_rate))
 newNotes$term      <- as.numeric(gsub(' months','',newNotes$term))
 newNotes$mths_since_last_major_derog <- NA
@@ -52,7 +52,7 @@ dataPlan <- designTreatmentsC(dframe        = prepData,
 # Apply to xVars
 treatedX <- prepare(dataPlan, nonPrepData)
 
-# Partition to avoid over fitting
+# Partition to avoid overfitting
 set.seed(2022)
 idx        <- sample(1:nrow(treatedX),.8*nrow(treatedX))
 training   <- treatedX[idx,]
@@ -66,7 +66,7 @@ crtl <- trainControl(method      = "cv",
                      number      = 10,
                      verboseIter = TRUE)
 
-# Fit lm model using 10-fold CV: model
+# Fit a logistic regression (glm) using 10-fold CV
 finalFit <- train(as.factor(y) ~ ., 
                   data      = training, 
                   method    = "glm", 
@@ -132,14 +132,15 @@ bestNotes <- subset(scoredNotes,
                     scoredNotes$LCgrade == "A" & scoredNotes$risk <= 0.1)
 
 # Make a mkt ggplot2
+# Benchmarks: 3-month T-bill averaged 3.31% a year from 1928 to 2024 (Damodaran, NYU Stern)
 ggplot(data = bestNotes, aes(x= risk, y = reward)) + 
   geom_point() + 
   geom_text(aes(label = id, vjust = -0.5)) +
   theme_gdocs() +
   geom_hline(yintercept = 7, linetype = "dashed", color = "red")  +
   annotate("text", x = .025, y = 7.1, label = "Historical S&P500 return", color = "red") +
-  geom_hline(yintercept = 5.86, linetype = "dashed", color = "red") +
-  annotate("text", x = .025, y = 5.96, label = "5yr T-Bill Historical Avg Return", color = "red")
+  geom_hline(yintercept = 3.31, linetype = "dashed", color = "red") +
+  annotate("text", x = .025, y = 3.41, label = "3-month T-bill historical avg return (risk-free)", color = "red")
 
 # Make an interactive plot
 bestNotes |>
@@ -155,7 +156,7 @@ bestNotes |>
     ")) |>
   e_toolbox_feature(feature = "dataZoom") |>
   e_mark_line(data = list(yAxis = 7), title = "Historical SP500 Avg Return") |>
-  e_mark_line(data = list(yAxis = 5.86), title = "Historical 5yr T-Bill Return") |> e_tooltip()
+  e_mark_line(data = list(yAxis = 3.31), title = "3-month T-bill historical avg (risk-free)") |> e_tooltip()
 
 
 
