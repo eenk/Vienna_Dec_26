@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="light">
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -121,14 +121,14 @@
     -webkit-font-smoothing: antialiased;
   }
 
-  ::selection { background: var(--slime); color: #08080a; }
+  ::selection { background: var(--slime); color: #ffffff; }
   a { color: var(--slime); }
 
   /* scrollbars */
   ::-webkit-scrollbar { width: 10px; height: 10px; }
   ::-webkit-scrollbar-track { background: transparent; }
-  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,.12); border-radius: 6px; }
-  ::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.2); }
+  ::-webkit-scrollbar-thumb { background: rgba(0,0,0,.18); border-radius: 6px; }
+  ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,.3); }
 
   /* ---- top bar -------------------------------------------------------- */
   header {
@@ -161,7 +161,7 @@
   .navtoggle {
     display: flex; align-items: center; justify-content: center;
     width: 28px; height: 28px; padding: 0; flex: none;
-    background: var(--slime); color: #08080a;
+    background: var(--slime); color: #ffffff;
     border: none; border-radius: 6px; cursor: pointer;
     font-size: calc(13px * var(--fs)); font-weight: 600; transition: background .12s;
   }
@@ -313,7 +313,7 @@
   .runbar { position: sticky; bottom: 0; padding-top: 12px; }
   button.run {
     width: 100%;
-    background: var(--slime); color: #08080a;
+    background: var(--slime); color: #ffffff;
     border: none; border-radius: 6px;
     padding: 11px; font-family: var(--sans); font-size: calc(13px * var(--fs)); font-weight: 500;
     letter-spacing: .01em; cursor: pointer; transition: background .12s;
@@ -324,7 +324,7 @@
   /* save / lock agentic setup */
   .savebar { padding-top: 12px; background: var(--bg); }
   button.save {
-    width: 100%; background: var(--slime); color: #08080a; border: 1px solid transparent;
+    width: 100%; background: var(--slime); color: #ffffff; border: 1px solid transparent;
     border-radius: 6px; padding: 11px; font-family: var(--sans); font-size: calc(13px * var(--fs)); font-weight: 500;
     cursor: pointer; transition: background .12s, color .12s, border-color .12s;
   }
@@ -384,7 +384,7 @@
   /* download + open button, coder-yellow accent, matches the copy button */
   .codedl { flex: none; display: flex; align-items: center; gap: 5px; background: transparent; border: 1px solid var(--border); border-radius: 4px; color: var(--fg-dim); font-size: calc(10px * var(--fs)); padding: 3px 8px; cursor: pointer; font-family: var(--sans); transition: color .12s, border-color .12s; }
   .codedl:hover { color: var(--coder); border-color: color-mix(in srgb, var(--coder) 55%, transparent); }
-  .codebox pre { margin: 0; padding: 10px; background: #060608; font-family: var(--mono); font-size: calc(11px * var(--fs)); line-height: 1.5; color: var(--fg); overflow-x: auto; max-height: 340px; }
+  .codebox pre { margin: 0; padding: 10px; background: #060608; font-family: var(--mono); font-size: calc(11px * var(--fs)); line-height: 1.5; color: #f2f2f5; overflow-x: auto; max-height: 340px; }
   .codebox pre[hidden] { display: none; }
 
   /* code / preview toggle for HTML output */
@@ -396,7 +396,7 @@
   }
   .codetoggle button + button { border-left: 1px solid var(--border); }
   .codetoggle button:hover { color: var(--fg); }
-  .codetoggle button.active { background: var(--slime); color: #08080a; }
+  .codetoggle button.active { background: var(--slime); color: #ffffff; }
   /* rendered HTML preview — white canvas so pages show as authored */
   .codepreview { display: block; width: 100%; height: 360px; border: 0; background: #fff; }
   .codepreview[hidden] { display: none; }
@@ -471,7 +471,7 @@
     margin-top: 4px; padding-top: 12px; border-top: 1px solid var(--border);
   }
   button.exp {
-    background: var(--slime); color: #08080a; border: none; border-radius: 6px;
+    background: var(--slime); color: #ffffff; border: none; border-radius: 6px;
     padding: 8px 13px; font-family: var(--sans); font-weight: 500; font-size: calc(12px * var(--fs)); cursor: pointer;
     transition: background .12s;
   }
@@ -490,7 +490,7 @@
   .inspect summary:hover { color: var(--slime); }
   .inspect pre {
     margin: 7px 0 0; background: #060608; border: 1px solid var(--border);
-    border-radius: 6px; padding: 9px; font-size: calc(10.5px * var(--fs)); color: var(--fg-dim);
+    border-radius: 6px; padding: 9px; font-size: calc(10.5px * var(--fs)); color: #f2f2f5;
     font-family: var(--mono); overflow-x: auto; max-height: 240px;
   }
 
@@ -507,7 +507,7 @@
   .composer { display: flex; gap: 8px; margin-top: 10px; background: var(--bg); padding-top: 10px; flex: none; }
   .composer input { flex: 1; }
   .composer button {
-    background: var(--slime); color: #08080a; border: none;
+    background: var(--slime); color: #ffffff; border: none;
     border-radius: 6px; padding: 0 18px; font-family: var(--sans); font-weight: 500; cursor: pointer;
     transition: background .12s;
   }
@@ -535,7 +535,6 @@
   <div class="hctl">
     <button class="hbtn" id="fontDown" title="Smaller text" aria-label="Decrease text size">A-</button>
     <button class="hbtn" id="fontUp" title="Larger text" aria-label="Increase text size">A+</button>
-    <button class="hbtn" id="themeToggle" title="Toggle light / dark mode" aria-label="Toggle light or dark mode">light</button>
   </div>
   <span class="hint" id="keyhint">no api key set</span>
 </header>
@@ -594,7 +593,7 @@
     <!-- Researcher -->
     <div class="card" id="c-resp" style="--acc: var(--resp)">
       <div class="head" data-toggle>
-        <span class="tag">researcher</span>
+        <span class="tag">External Market Researcher</span>
         <span class="role">live web</span>
         <span class="spacer"></span>
         <span class="status ok"></span>
@@ -815,7 +814,7 @@
         <span class="caret">▾</span>
       </div>
       <div class="body">
-        <label class="conn"><input type="checkbox" id="conn-research" checked /><span class="swatch" style="--c: var(--resp)"></span>researcher<span class="r">live web</span></label>
+        <label class="conn"><input type="checkbox" id="conn-research" checked /><span class="swatch" style="--c: var(--resp)"></span>External Market Researcher<span class="r">live web</span></label>
         <label class="conn"><input type="checkbox" id="conn-data" checked /><span class="swatch" style="--c: var(--data)"></span>data connector<span class="r">your data</span></label>
         <label class="conn"><input type="checkbox" id="conn-coder" /><span class="swatch" style="--c: var(--coder)"></span>coder<span class="r">code tasks</span></label>
         <label class="conn"><input type="checkbox" id="conn-image" /><span class="swatch" style="--c: var(--image)"></span>image<span class="r">generate visual</span></label>
@@ -1199,15 +1198,8 @@ function syncRanges() {
 /* manual control for the single cached image */
 if ($("clearImgBtn")) $("clearImgBtn").addEventListener("click", clearImageCache);
 
-/* ---- readability: theme + font scale (both persist across sessions) --- */
-function applyTheme(t) {
-  document.documentElement.setAttribute("data-theme", t);
-  const b = $("themeToggle"); if (b) b.textContent = t === "light" ? "dark" : "light";
-}
-function setTheme(t) { try { lsSet("gbswot2:theme", t); } catch (_) {} applyTheme(t); }
-function getTheme() { try { return lsGet("gbswot2:theme") === "light" ? "light" : "dark"; } catch (_) { return "dark"; } }
-if ($("themeToggle")) $("themeToggle").addEventListener("click", () => setTheme(getTheme() === "light" ? "dark" : "light"));
-applyTheme(getTheme());
+/* ---- readability: light theme only + font scale (persists across sessions) --- */
+document.documentElement.setAttribute("data-theme", "light");
 
 const FONT_MIN = 0.9, FONT_MAX = 1.6, FONT_STEP = 0.1;
 function applyFontScale(s) { document.documentElement.style.setProperty("--fs", String(s)); }   // scales text via calc(...*var(--fs)); no zoom, so positioning is unaffected
@@ -1551,7 +1543,7 @@ function buildManifest(cfg, meta) {
   // ordered pipeline; each entry pulls its own config off cfg
   const rows = [
     ["orchestrator",           cfg.orch],
-    ["researcher",             cfg.resp],
+    ["External Market Researcher", cfg.resp],
     ["data connector",         cfg.data],
     ["image",                  cfg.image],
     ["critic",                 cfg.critic],
@@ -1960,7 +1952,7 @@ async function run() {
   }
 
   if (wants.has("research") && connected.has("research")) {
-    const b = addBlock("resp", "researcher", cfg.resp.model);
+    const b = addBlock("resp", "External Market Researcher", cfg.resp.model);
     tasks.push((async () => {
       try {
         const r = await callModel({
@@ -1980,7 +1972,7 @@ async function run() {
         }
         webFindings = findings;
         allCitations = cites;   // hand the structured sources to the final HTML step
-        logStep("researcher", r, { citations: cites });
+        logStep("External Market Researcher", r, { citations: cites });
 
         // Render: analysis text, then a clickable source list, then raw inspector.
         b.querySelector(".spin-wrap").innerHTML = "";
@@ -1995,7 +1987,7 @@ async function run() {
         b.appendChild(el(`<details class="inspect"><summary>inspect raw messages</summary>
           <pre>REQUEST\n${esc(JSON.stringify(r.sent, null, 2))}\n\nRESPONSE\n${esc(JSON.stringify(r.received, null, 2))}</pre></details>`));
         $("chat").scrollTop = $("chat").scrollHeight;
-      } catch (e) { failBlock(b, e.message); logStep("researcher", null, { error: e.message }); }
+      } catch (e) { failBlock(b, e.message); logStep("External Market Researcher", null, { error: e.message }); }
     })());
   }
 
