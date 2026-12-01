@@ -10,6 +10,10 @@ R scripts for Day 2, lettered in the order we use them in class.
 | `E_openrouter_basics.R` | Call large language models through the OpenRouter API: list models and prices, send one request, read the JSON response, wrap it in `askLLM()`, and ask several models the same question |
 | `F_nlp_airbnb_bag_of_words.R` | Bag of words on Boston Airbnb reviews: download the data from GitHub (or read the backup in `lessons/data`), keyword scanning, cleaning, the DTM, term frequency, word association, a bigram word cloud, commonality and comparison clouds for top vs lower rated listings, and bing and NRC sentiment with a radar chart |
 | `G_geo_brand_activity.R` | GEO brand activity: pick a brand and competitors, ask 5 models 10 questions twice (100 OpenRouter calls, saved to `personalFiles/` as you go), measure visibility with keyword scanning, bag of words (top words and a word cloud), score every answer with a second LLM as analyst, and check an LLM drafted brief against your numbers. Ends with the questions for your submission |
+| `H_rag_build_vectors.R` | RAG part 1: embed about 1,000 movie descriptions (plus a November 2026 release the models have not seen) with OpenRouter's embeddings endpoint and save the "vector database" to `personalFiles/` |
+| `H_rag_query.R` | RAG part 2: ask about the new movie without RAG, then retrieve the 3 closest movies by cosine similarity and ask again with them in the prompt |
+| `I_prompt_chain.R` | A prompt chain: product owner, programmer, QC and technical writer agents hand work to each other |
+| `I_agent_router_TIME_PERMITTING.R` | Time permitting: a manager model answers directly or routes coding tasks to a coding model, then saves and runs the generated script (read it before running) |
 The deck for the visualization demo is `lessons/day2/00_ggplot_echarts4r.pptx`.
 
 The deck for the OpenRouter block is `lessons/day2/E_openrouter_apis.pptx`. Store your key as described in [`keys.example.md`](../../../keys.example.md) before running the script.
