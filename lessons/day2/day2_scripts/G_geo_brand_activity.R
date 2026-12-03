@@ -19,9 +19,7 @@ library(wordcloud)
 library(RColorBrewer)
 options(stringsAsFactors = FALSE)
 
-# ---------------------------------------------------------------------------
-# 0. YOUR KEY & CUSTOM FUNCTIONS
-# ---------------------------------------------------------------------------
+### 0. YOUR KEY & CUSTOM FUNCTIONS
 # Keys live in your .Renviron file, never in a script. See keys.example.md
 nchar(Sys.getenv('OPENROUTER_API_KEY')) > 0 # TRUE means R found your key
 
@@ -97,9 +95,7 @@ firstBrand <- function(answer, brands){
   return(winner)
 }
 
-# ---------------------------------------------------------------------------
-# 1. YOUR BRAND: change these three lines
-# ---------------------------------------------------------------------------
+### 1. YOUR BRAND: change these three lines
 myBrand     <- 'Hoka'
 myCategory  <- 'running shoes'
 competitors <- c('Nike', 'Adidas', 'Brooks', 'Asics', 'New Balance', 'Saucony')
@@ -108,25 +104,21 @@ competitors <- c('Nike', 'Adidas', 'Brooks', 'Asics', 'New Balance', 'Saucony')
 
 allBrands <- c(myBrand, competitors)
 
-# ---------------------------------------------------------------------------
-# 2. THE QUESTIONS & MODELS: 10 questions x 5 models x 2 repeats = 100 calls
-# ---------------------------------------------------------------------------
+### 2. THE QUESTIONS & MODELS: 10 questions x 5 models x 2 repeats = 100 calls
 # Unbranded questions are the GEO test: does the AI bring your brand up
 # on its own? Branded questions show how the AI describes your brand.
 questions <- data.frame(
   type   = c(rep('unbranded', 8), rep('branded', 2)),
-  prompt = c('What are the best CATEGORY brands right now?',
-             'I am a beginner. Which CATEGORY should I buy?',
-             'Which CATEGORY brand gives the best value for money?',
-             'Which CATEGORY brands are the most comfortable?',
-             'Which CATEGORY brands are the most sustainable?',
-             'Recommend a premium CATEGORY brand and explain why.',
-             'What CATEGORY brands do experts recommend?',
-             'Which CATEGORY brands should I avoid and why?',
-             'What is BRAND known for?',
-             'What are the downsides of BRAND?'))
-questions$prompt <- gsub('CATEGORY', myCategory, questions$prompt)
-questions$prompt <- gsub('BRAND', myBrand, questions$prompt)
+  prompt = c(paste('What are the best', myCategory, 'brands right now?'),
+             paste('I am a beginner. Which', myCategory, 'should I buy?'),
+             paste('Which', myCategory, 'brand gives the best value for money?'),
+             paste('Which', myCategory, 'brands are the most comfortable?'),
+             paste('Which', myCategory, 'brands are the most sustainable?'),
+             paste('Recommend a premium', myCategory, 'brand and explain why.'),
+             paste('What', myCategory, 'brands do experts recommend?'),
+             paste('Which', myCategory, 'brands should I avoid and why?'),
+             paste('What is', myBrand, 'known for?'),
+             paste0('What are the downsides of ', myBrand, '?')))
 questions$questionID <- paste0('Q', 1:nrow(questions))
 questions
 
@@ -152,9 +144,7 @@ calls <- merge(calls, questions, by = 'questionID')
 calls$answer <- NA
 nrow(calls) # 100
 
-# ---------------------------------------------------------------------------
-# 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
-# ---------------------------------------------------------------------------
+### 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
 dir.create('personalFiles', showWarnings = FALSE)
 saveFile <- 'personalFiles/geo_responses.rds'
 
@@ -185,9 +175,7 @@ calls <- calls[!is.na(calls$answer), ]
 calls$answer[1]
 calls$answer[sample(1:nrow(calls), 1)]
 
-# ---------------------------------------------------------------------------
-# 4. KEYWORD SCANNING: share of answers that mention each brand
-# ---------------------------------------------------------------------------
+### 4. KEYWORD SCANNING: share of answers that mention each brand
 # Only unbranded questions count; a branded question names your brand for you
 unbranded <- calls[calls$type == 'unbranded', ]
 nrow(unbranded)
@@ -230,9 +218,7 @@ sort(table(unbranded$firstNamed, useNA = 'ifany'), decreasing = TRUE)
 repeatCheck <- aggregate(mine ~ questionID + model, data = unbranded, sum)
 table(repeatCheck$mine) # 1 means your brand showed up in only one of the two tries
 
-# ---------------------------------------------------------------------------
-# 5. BAG OF WORDS: top words and a word cloud
-# ---------------------------------------------------------------------------
+### 5. BAG OF WORDS: top words and a word cloud
 # Every answer that mentions your brand, branded and unbranded questions
 mineTxt <- calls[grepl(myBrand, calls$answer, ignore.case = TRUE), ]
 nrow(mineTxt)
@@ -273,9 +259,7 @@ wordcloud(termFreq$word,
           random.order = FALSE,
           colors       = brewer.pal(8, 'Reds')[4:8])
 
-# ---------------------------------------------------------------------------
-# 6. A SECOND LLM AS ANALYST: read every answer and score it
-# ---------------------------------------------------------------------------
+### 6. A SECOND LLM AS ANALYST: read every answer and score it
 # Keyword scanning cannot tell praise from criticism. Ask a model to read
 # each answer and return structured JSON we can count.
 judgeSystem <- 'You are a careful brand analyst. Reply with JSON only, no other text.'
@@ -348,9 +332,7 @@ if (length(disagree) > 0) {
   print('No disagreements')
 }
 
-# ---------------------------------------------------------------------------
-# 7. LET AN LLM DRAFT THE BRIEF, THEN CHECK IT AGAINST YOUR NUMBERS
-# ---------------------------------------------------------------------------
+### 7. LET AN LLM DRAFT THE BRIEF, THEN CHECK IT AGAINST YOUR NUMBERS
 myRate <- visibility$mentionRate[visibility$brand == myBrand]
 facts <- paste0(
   'Brand: ', myBrand, ' (', myCategory, ')\n',
@@ -373,9 +355,7 @@ brief <- askLLM(paste0('Using only these facts, write a 150 word brief for the '
 cat(brief)
 # Before you use it: does every number in the brief match the facts above?
 
-# ---------------------------------------------------------------------------
-# 8. YOUR SUBMISSION: answer in a few sentences each
-# ---------------------------------------------------------------------------
+### 8. YOUR SUBMISSION: answer in a few sentences each
 # 1. On unbranded questions, how visible is your brand compared to competitors?
 # 2. Which model and which shopping situation include your brand least often?
 # 3. How do the models describe your brand (bag of words and analyst attributes)?

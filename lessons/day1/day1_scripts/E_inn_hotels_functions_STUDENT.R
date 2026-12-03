@@ -14,9 +14,7 @@ library(MLmetrics)
 library(vtreat)
 options(scipen = 999)
 
-# ---------------------------------------------------------------------------
-# 0. WARM UP - three small functions
-# ---------------------------------------------------------------------------
+### 0. WARM UP - three small functions
 
 # Format a proportion as a percent string
 toPct <- function(x, digits = 1) {
@@ -46,9 +44,7 @@ priceBand <- function(price) {
 priceBand(95)
 sapply(c(60, 95, 210), _________)   # apply the function to each price
 
-# ---------------------------------------------------------------------------
-# 1. FUNCTIONS
-# ---------------------------------------------------------------------------
+### 1. FUNCTIONS
 
 # Split a data frame into a vtreat design set, a training set and a validation set
 # (complete; read it line by line and compare it to the morning script)
@@ -98,9 +94,7 @@ scoreModel <- function(actual, probs, cutoff = ___) {
   return(list(confusion = _________, accuracy = acc))
 }
 
-# ---------------------------------------------------------------------------
-# 2. SAMPLE
-# ---------------------------------------------------------------------------
+### 2. SAMPLE
 hotelData <- read.csv('https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/INNHotelsGroup.csv')
 parts     <- _________(hotelData)
 sapply(parts, nrow)
@@ -110,15 +104,11 @@ toPct(cancelRate(hotelData))
 toPct(cancelRate(parts$________))
 table(sapply(hotelData$avg_price_per_room, priceBand))
 
-# ---------------------------------------------------------------------------
-# 3. EXPLORE (same as the morning, now on parts$training)
-# ---------------------------------------------------------------------------
+### 3. EXPLORE (same as the morning, now on parts$training)
 head(parts$training)
 aggregate(avg_price_per_room ~ booking_status, parts$training, mean)
 
-# ---------------------------------------------------------------------------
-# 4. MODIFY
-# ---------------------------------------------------------------------------
+### 4. MODIFY
 plan <- designTreatmentsC(dframe        = parts$treat,
                           varlist       = names(hotelData)[2:18],
                           outcomename   = 'booking_status',
@@ -126,9 +116,7 @@ plan <- designTreatmentsC(dframe        = parts$treat,
 treatedTrain      <- ________(plan, parts$training)
 treatedValidation <- ________(plan, parts$__________)
 
-# ---------------------------------------------------------------------------
-# 5. MODEL - three models kept together in a named list
-# ---------------------------------------------------------------------------
+### 5. MODEL - three models kept together in a named list
 models <- list(
   logistic = glm(booking_status ~ ., treatedTrain, family = 'binomial'),
   rpart    = rpart(as.factor(booking_status) ~ ., treatedTrain,
@@ -136,9 +124,7 @@ models <- list(
   rf       = randomForest(as.factor(booking_status) ~ ., treatedTrain, ntree = 250)
 )
 
-# ---------------------------------------------------------------------------
-# 6. ASSESS - one loop replaces the eighteen repeated lines from the morning
-# ---------------------------------------------------------------------------
+### 6. ASSESS - one loop replaces the eighteen repeated lines from the morning
 results <- data.frame()
 for (i in 1:length(______)) {
   trainScore <- scoreModel(treatedTrain$booking_status,
@@ -163,9 +149,7 @@ validAt60 <- lapply(models, function(m) {
 })
 unlist(validAt60)
 
-# ---------------------------------------------------------------------------
-# 7. EXTEND - because the steps are functions, new questions are cheap
-# ---------------------------------------------------------------------------
+### 7. EXTEND - because the steps are functions, new questions are cheap
 # Which cutoff gives the random forest its best validation accuracy?
 cutoffs  <- seq(0.3, 0.8, by = 0.05)
 rfProbs  <- getProbs(models$rf, treatedValidation)

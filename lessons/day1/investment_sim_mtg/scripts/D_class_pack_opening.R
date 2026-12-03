@@ -18,9 +18,7 @@ rf   <- read.csv(paste0(dataPath, 'reality_fracture_play_booster.csv'))
 odds <- read.csv(paste0(dataPath, 'play_booster_collation.csv'))
 odds$probability[is.na(odds$probability)] <- 0.005
 
-# ---------------------------------------------------------------------------
-# 1. BEFORE OPENING - what does the simulation expect from one pack?
-# ---------------------------------------------------------------------------
+### 1. BEFORE OPENING - what does the simulation expect from one pack?
 # Market value, no fees: the number we will check against the real pulls
 set.seed(1211)
 simPacks <- numeric(1000)
@@ -39,9 +37,7 @@ for (j in 1:length(simBoxes)) {
 }
 mean(simBoxes)
 
-# ---------------------------------------------------------------------------
-# 2. AFTER OPENING - value the real pulls
-# ---------------------------------------------------------------------------
+### 2. AFTER OPENING - value the real pulls
 # Live class file: copy class_pulls_template.csv, fill it in, and read it here.
 # class_pulls_example.csv is a simulated box so the script runs before class.
 pulls       <- read.csv(paste0(dataPath, 'class_pulls_example.csv'), colClasses = 'character')
@@ -72,9 +68,7 @@ packTotals[which.min(packTotals$guessError), ]
 # The best pulls in the room
 pulls[order(pulls$market, decreasing = TRUE), ][1:10, ]
 
-# ---------------------------------------------------------------------------
-# 3. HOW CLOSE DID WE GET?
-# ---------------------------------------------------------------------------
+### 3. HOW CLOSE DID WE GET?
 c(simulatedPerPack = mean(simPacks), classPerPack = mean(packTotals$market))
 c(simulatedBox = mean(simBoxes), ourBox = sum(packTotals$market))
 

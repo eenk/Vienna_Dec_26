@@ -20,9 +20,7 @@ library(tidyr)
 library(radarchart)
 options(stringsAsFactors = FALSE, timeout = 300)
 
-# ---------------------------------------------------------------------------
-# 0. CUSTOM FUNCTIONS
-# ---------------------------------------------------------------------------
+### 0. CUSTOM FUNCTIONS
 # Lower case that returns NA instead of stopping on a strange character
 tryTolower <- function(x){
   tryError <- tryCatch(tolower(x), error = function(e) e)
@@ -52,9 +50,7 @@ bigramTokens <- function(x){
   return(y)
 }
 
-# ---------------------------------------------------------------------------
-# 1. GET THE DATA: download the zip straight from GitHub
-# ---------------------------------------------------------------------------
+### 1. GET THE DATA: download the zip straight from GitHub
 # Open Vienna_Dec_26.Rproj first so the backup paths below work
 zipURL    <- 'https://github.com/kwartler/teaching-datasets/raw/refs/heads/main/Airbnb-boston_only.zip'
 nrcURL    <- 'https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/nrc.csv'
@@ -87,9 +83,7 @@ keeps   <- c('review_id', 'listing_id', 'date', 'comments',
              'neighbourhood_cleansed', 'room_type', 'review_scores_rating')
 reviews <- reviews[, keeps]
 
-# ---------------------------------------------------------------------------
-# 2. KEYWORD SCANNING: no cleaning needed, just grepl()
-# ---------------------------------------------------------------------------
+### 2. KEYWORD SCANNING: no cleaning needed, just grepl()
 # grepl returns TRUE/FALSE per review; the mean of TRUE/FALSE is a share
 mean(grepl('clean', reviews$comments, ignore.case = TRUE))
 mean(grepl('dirty', reviews$comments, ignore.case = TRUE))
@@ -139,9 +133,7 @@ ggplot(scanDF, aes(x = pct, y = keyword, fill = ratingGroup)) +
   theme_gdocs() +
   labs(x = '% of reviews mentioning the keyword', y = '')
 
-# ---------------------------------------------------------------------------
-# 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group
-# ---------------------------------------------------------------------------
+### 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group
 set.seed(1234)
 topIdx   <- sample(which(reviews$ratingGroup == 'top_rated'), 1500)
 lowerIdx <- sample(which(reviews$ratingGroup == 'lower_rated'), 1500)
@@ -173,9 +165,7 @@ content(txtCorpus[[1]])
 # Cleaning takes time; keep a copy of the clean text
 txt$cleanText <- sapply(txtCorpus, content)
 
-# ---------------------------------------------------------------------------
-# 4. THE DOCUMENT TERM MATRIX: one row per review, one column per word
-# ---------------------------------------------------------------------------
+### 4. THE DOCUMENT TERM MATRIX: one row per review, one column per word
 txtDTM <- DocumentTermMatrix(txtCorpus)
 txtDTM  # notice the sparsity: most cells are 0
 dim(txtDTM)
@@ -184,9 +174,7 @@ dim(txtDTM)
 txtDTMm <- as.matrix(txtDTM)
 txtDTMm[1:5, c('clean', 'location', 'great', 'host', 'subway')]
 
-# ---------------------------------------------------------------------------
-# 5. TERM FREQUENCY: sum each column to get a word frequency matrix
-# ---------------------------------------------------------------------------
+### 5. TERM FREQUENCY: sum each column to get a word frequency matrix
 termFreq <- colSums(txtDTMm)
 termFreq <- data.frame(word      = names(termFreq),
                        frequency = termFreq,
@@ -205,9 +193,7 @@ ggplot(topWords, aes(x = frequency, y = reorder(word, frequency))) +
 # Your turn: are any of the top words uninformative?
 # Add them to customStopwords, rerun section 3, then this section
 
-# ---------------------------------------------------------------------------
-# 6. WORD ASSOCIATION: when "dirty" appears, what else appears?
-# ---------------------------------------------------------------------------
+### 6. WORD ASSOCIATION: when "dirty" appears, what else appears?
 associations <- findAssocs(txtDTM, 'dirty', 0.15)
 associations # lots of words that appear only once or twice
 
@@ -231,9 +217,7 @@ ggplot(assocDF, aes(x = value, y = reorder(terms, value))) +
 
 # Your turn: try 'location', 'host' or 'subway'
 
-# ---------------------------------------------------------------------------
-# 7. TOKENIZATION & A BIGRAM WORD CLOUD
-# ---------------------------------------------------------------------------
+### 7. TOKENIZATION & A BIGRAM WORD CLOUD
 # Same corpus, but each token is now two words
 bigramDTM  <- DocumentTermMatrix(txtCorpus, control = list(tokenize = bigramTokens))
 bigramDTMm <- as.matrix(bigramDTM)
@@ -259,9 +243,7 @@ wordcloud(bigramFreq$word,
           colors       = pal,
           scale        = c(2.5, 0.6))
 
-# ---------------------------------------------------------------------------
-# 8. TWO CORPORA: collapse each group into one document
-# ---------------------------------------------------------------------------
+### 8. TWO CORPORA: collapse each group into one document
 topText   <- paste(txt$cleanText[txt$ratingGroup == 'top_rated'], collapse = ' ')
 lowerText <- paste(txt$cleanText[txt$ratingGroup == 'lower_rated'], collapse = ' ')
 
@@ -288,9 +270,7 @@ comparison.cloud(t(groupDTMm),
                  title.size   = 1.2,
                  scale        = c(3, 0.4))
 
-# ---------------------------------------------------------------------------
-# 9. SENTIMENT: join the words to a lexicon
-# ---------------------------------------------------------------------------
+### 9. SENTIMENT: join the words to a lexicon
 # tidy() turns the 2 document DTM into one row per document and term
 tidyText <- tidy(groupDTM)
 tidyText$document <- ifelse(tidyText$document == '1', 'top_rated', 'lower_rated')
@@ -337,10 +317,8 @@ plotDF
 
 chartJSRadar(scores = plotDF, labelSize = 10, showLegend = TRUE)
 
-# ---------------------------------------------------------------------------
 # NEXT: the GEO brand activity uses these same steps on your LLM responses.
 # Your responses become txt$comments, your brand becomes a custom stop word,
 # and the groups become models or prompts instead of ratings.
-# ---------------------------------------------------------------------------
 
 # End

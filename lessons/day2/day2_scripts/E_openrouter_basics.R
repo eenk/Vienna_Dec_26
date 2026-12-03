@@ -8,16 +8,12 @@
 library(httr)
 library(jsonlite)
 
-# ---------------------------------------------------------------------------
-# 0. YOUR KEY
-# ---------------------------------------------------------------------------
+### 0. YOUR KEY
 # Keys live in your .Renviron file, never in a script. See keys.example.md
 apiKey <- Sys.getenv('OPENROUTER_API_KEY')
 nchar(apiKey) > 0 # TRUE means R found your key; FALSE means restart R
 
-# ---------------------------------------------------------------------------
-# 1. ASK THE SERVER WHAT IT HAS: the model list (no key needed)
-# ---------------------------------------------------------------------------
+### 1. ASK THE SERVER WHAT IT HAS: the model list (no key needed)
 modelResp <- GET('https://openrouter.ai/api/v1/models')
 status_code(modelResp) # 200 means OK
 
@@ -36,9 +32,7 @@ head(paid[order(paid$inputPerM), c('id', 'inputPerM', 'outputPerM')], 15)
 # Search for a provider
 paid[grep('openai|google|mistral', paid$id), c('id', 'inputPerM', 'outputPerM')]
 
-# ---------------------------------------------------------------------------
-# 2. ONE REQUEST, ONE RESPONSE
-# ---------------------------------------------------------------------------
+### 2. ONE REQUEST, ONE RESPONSE
 llmModel <- 'openai/gpt-4o-mini' # any id from the list above
 url      <- 'https://openrouter.ai/api/v1/chat/completions'
 
@@ -64,9 +58,7 @@ names(out)
 out$choices[[1]]$message$content # the answer
 out$usage                        # tokens in and out, which is what you pay for
 
-# ---------------------------------------------------------------------------
-# 3. CHANGE THE REQUEST, NOT THE CODE
-# ---------------------------------------------------------------------------
+### 3. CHANGE THE REQUEST, NOT THE CODE
 # A system message sets the role; temperature sets how much answers vary
 body$messages <- list(list(role = 'system', content = 'You are a cynical travel critic.'),
                       list(role = 'user',   content = 'In one sentence, what is Vienna known for?'))
@@ -79,9 +71,7 @@ body$model <- 'google/gemini-2.5-flash'
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
 content(resp)$choices[[1]]$message$content
 
-# ---------------------------------------------------------------------------
-# 4. WRAP IT IN A FUNCTION: askLLM()
-# ---------------------------------------------------------------------------
+### 4. WRAP IT IN A FUNCTION: askLLM()
 askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
@@ -121,9 +111,7 @@ askLLM <- function(prompt,
 askLLM('Name three things Vienna is famous for.')
 askLLM('Name three things Vienna is famous for.', system = 'Answer like a pirate.')
 
-# ---------------------------------------------------------------------------
-# 5. SAME QUESTION, MANY MODELS: the pattern behind the GEO activity
-# ---------------------------------------------------------------------------
+### 5. SAME QUESTION, MANY MODELS: the pattern behind the GEO activity
 modelList <- c('openai/gpt-4o-mini',
                'google/gemini-2.5-flash',
                'mistralai/mistral-small-3.2-24b-instruct')

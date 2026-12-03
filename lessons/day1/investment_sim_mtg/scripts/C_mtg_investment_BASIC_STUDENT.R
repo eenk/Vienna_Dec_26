@@ -16,9 +16,7 @@ options(scipen = 999)
 # Where the class data lives
 dataPath <- 'https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/investment_sim_mtg/data/'
 
-# ---------------------------------------------------------------------------
-# 0. WARM UP - one card, one price
-# ---------------------------------------------------------------------------
+### 0. WARM UP - one card, one price
 
 # Card prices are bounded and skewed: you rarely sell above market and often
 # sell a bit below it. Draw one sale price from a triangle distribution.
@@ -35,9 +33,7 @@ set.seed(1234)
 cardPrice(low = 3, market = 4.99)
 cardPrice(low = 3, market = 4.99)   # run it again; what changes?
 
-# ---------------------------------------------------------------------------
-# 1. GUILDS OF RAVNICA (2018): 36 packs per box, $79.50 per box
-# ---------------------------------------------------------------------------
+### 1. GUILDS OF RAVNICA (2018): 36 packs per box, $79.50 per box
 guilds <- read.csv(paste0(dataPath, 'guilds_of_ravnica_10_16_18.csv'))
 head(guilds)
 table(guilds$______)   # how many cards of each rarity?
@@ -134,9 +130,7 @@ abline(v = mean(guildsSim$revenue), col = 'blue')
 # Share of boxes that lost money
 mean(guildsSim$______ < 0)
 
-# ---------------------------------------------------------------------------
-# 2. DECISION FUNCTIONS
-# ---------------------------------------------------------------------------
+### 2. DECISION FUNCTIONS
 
 # The most you should pay per box to make money in `confidence` share of boxes
 maxBid <- function(revenue, confidence = ___) {
@@ -162,9 +156,7 @@ compareStrategies <- function(sims, boxCost, sealedPrice, packPrice, nPacks, sel
   return(out)
 }
 
-# ---------------------------------------------------------------------------
-# 3. REALITY FRACTURE (2026): 30 Play Boosters per box
-# ---------------------------------------------------------------------------
+### 3. REALITY FRACTURE (2026): 30 Play Boosters per box
 rf     <- read.csv(paste0(dataPath, 'reality_fracture_play_booster.csv'))
 odds   <- read.csv(paste0(dataPath, 'play_booster_collation.csv'))
 sealed <- read.csv(paste0(dataPath, 'reality_fracture_sealed_prices.csv'))
@@ -232,9 +224,7 @@ abline(v = mean(rfSim$revenue), col = 'blue')
 mean(rfSim$profit < 0)
 ______(rfSim$revenue)   # the most to pay per box for an 80% chance of profit
 
-# ---------------------------------------------------------------------------
-# 4. THEN VS NOW - the decision
-# ---------------------------------------------------------------------------
+### 4. THEN VS NOW - the decision
 # 2018: assume a sealed box resold near what we paid and packs sold at $3.99 retail
 compareStrategies(guildsSim, boxCost = 79.50, sealedPrice = 79.50,
                   packPrice = 3.99, nPacks = 36)
