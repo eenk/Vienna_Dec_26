@@ -16,6 +16,6 @@ R scripts for Day 2, lettered in the order we use them in class.
 | `I_agent_router_TIME_PERMITTING.R` | Time permitting: a manager model answers directly or routes coding tasks to a coding model, then saves and runs the generated script (read it before running) |
 The deck for the visualization demo is `lessons/day2/00_ggplot_echarts4r.pptx`.
 
-The deck for the OpenRouter block is `lessons/day2/E_openrouter_apis.pptx`. Store your key as described in [`keys.example.md`](../../../keys.example.md) before running the script.
+The deck for the OpenRouter block is `lessons/day2/E_openrouter_apis_TK.pptx`. Store your key as described in [`keys.example.md`](../../../keys.example.md) before running the script.
 
 The deck for the NLP block is `lessons/day2/F_nlp_bag_of_words.pptx`.
