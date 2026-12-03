@@ -75,7 +75,7 @@ sum(diag(confMat))/sum(confMat)
 # Start over
 rm(list=ls())
 
-##########
+### Now with more data
 dat <- read.csv('https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/bank-full_v2.csv') # now a bit more data to approximate a real scenario
 
 
