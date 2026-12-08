@@ -36,3 +36,6 @@ solutions/
 # Student working folder: the folder comes with the clone, its contents are ignored
 personalFiles/*
 !personalFiles/README.md
+
+# Printed handouts, including instructor-only cards
+exercise-printables/
