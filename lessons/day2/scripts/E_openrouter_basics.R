@@ -18,7 +18,7 @@ modelResp <- GET('https://openrouter.ai/api/v1/models')
 status_code(modelResp) # 200 means OK
 
 # The server answers in JSON; fromJSON turns it into a data frame
-models <- fromJSON(content(modelResp, as = 'text', encoding = 'UTF-8'))$data
+models <- fromJSON(httr::content(modelResp, as = 'text', encoding = 'UTF-8'))$data
 nrow(models)
 
 # Prices are in USD per token; multiply to get USD per million tokens
@@ -53,7 +53,7 @@ resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
 status_code(resp) # 200 OK, 401 bad key, 402 out of credit, 429 too many requests
 
 # The response is nested JSON; content() turns it into an R list
-out <- content(resp)
+out <- httr::content(resp)
 names(out)
 out$choices[[1]]$message$content # the answer
 out$usage                        # tokens in and out, which is what you pay for
@@ -64,12 +64,12 @@ body$messages <- list(list(role = 'system', content = 'You are a cynical travel 
                       list(role = 'user',   content = 'In one sentence, what is Vienna known for?'))
 body$temperature <- 1.2
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
-content(resp)$choices[[1]]$message$content
+httr::content(resp)$choices[[1]]$message$content
 
 # Swap the model: same request, a different company's model
 body$model <- 'anthropic/claude-sonnet-5.5'
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
-content(resp)$choices[[1]]$message$content
+httr::content(resp)$choices[[1]]$message$content
 
 ### 4. WRAP IT IN A FUNCTION: askLLM()
 askLLM <- function(prompt,
@@ -107,10 +107,10 @@ askLLM <- function(prompt,
 
   # Return the text when it worked, NA with a warning when it did not
   if (status_code(resp) == 200) {
-    answer <- content(resp)$choices[[1]]$message$content
+    answer <- httr::content(resp)$choices[[1]]$message$content
   } else {
     warning(paste('Status', status_code(resp), 'from', model, ':',
-                  content(resp)$error$message))
+                  httr::content(resp)$error$message))
     answer <- NA
   }
   # A model can spend its whole token budget thinking and return no text
