@@ -95,10 +95,15 @@ askLLM <- function(prompt,
                max_tokens  = maxTokens,
                reasoning   = list(effort = 'low', exclude = T))
 
-  resp <- POST('https://openrouter.ai/api/v1/chat/completions',
-               add_headers(Authorization  = paste('Bearer', key),
-                           `Content-Type` = 'application/json'),
-               body = toJSON(body, auto_unbox = TRUE))
+  # RETRY() is httr's POST() with up to 3 tries, pausing longer each time.
+  # It retries busy or failed servers (rate limits, 500s) but stops at once on errors
+  # a retry cannot fix: bad request, bad key, no credits, wrong model id
+  resp <- RETRY('POST', 'https://openrouter.ai/api/v1/chat/completions',
+                add_headers(Authorization  = paste('Bearer', key),
+                            `Content-Type` = 'application/json'),
+                body         = toJSON(body, auto_unbox = TRUE),
+                times        = 3,
+                terminate_on = c(400, 401, 402, 403, 404))
 
   # Return the text when it worked, NA with a warning when it did not
   if (status_code(resp) == 200) {
