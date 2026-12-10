@@ -26,7 +26,7 @@ askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 600,
+                   maxTokens   = 2000,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
   if (is.null(system)) {
     msgs <- list(list(role = 'user', content = prompt))
@@ -302,7 +302,7 @@ for (i in 1:nrow(judged)) {
     print(paste('Judging', i, 'of', nrow(judged)))
     raw <- askLLM(judgePrompt(judged$answer[i], myBrand),
                   model = 'openai/gpt-4o-mini', system = judgeSystem,
-                  temperature = 0, maxTokens = 400)
+                  temperature = 0, maxTokens = 2000)
     raw <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
     parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
     if (!is.null(parsed)) {
@@ -363,7 +363,7 @@ brief <- askLLM(paste0('Using only these facts, write a 150 word brief for the '
                        myBrand, ' chief marketing officer on how AI assistants ',
                        'portray the brand and two actions to improve its visibility.\n\n',
                        facts),
-                model = 'google/gemini-2.5-flash', maxTokens = 600)
+                model = 'google/gemini-2.5-flash', maxTokens = 2000)
 cat(brief)
 # Before you use it: does every number in the brief match the facts above?
 

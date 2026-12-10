@@ -76,7 +76,7 @@ askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 600,
+                   maxTokens   = 2000,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
 
   # Build the messages; the system message is optional
