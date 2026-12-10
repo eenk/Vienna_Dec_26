@@ -157,8 +157,10 @@ calls$answer <- NA
 nrow(calls) # 100
 
 ### 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
-dir.create('personalFiles', showWarnings = FALSE)
-saveFile <- 'personalFiles/geo_responses.rds'
+# Your GEO files get their own folder inside personalFiles
+geoDir <- 'personalFiles/GEO_responses'
+dir.create(geoDir, recursive = T, showWarnings = F)
+saveFile <- file.path(geoDir, 'geo_responses.rds')
 
 # If you already started, pick up where you left off
 if (file.exists(saveFile)) {
@@ -286,7 +288,7 @@ judgePrompt <- function(answer, brand){
   return(p)
 }
 
-judgeFile <- 'personalFiles/geo_judged.rds'
+judgeFile <- file.path(geoDir, 'geo_judged.rds')
 if (file.exists(judgeFile)) {
   judged <- readRDS(judgeFile)
 } else {
