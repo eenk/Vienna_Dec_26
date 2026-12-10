@@ -156,39 +156,37 @@ nrow(calls) # 100
 ### 3. COLLECT: 100 calls in a brand name folder
 geoDir <- paste0('personalFiles/GEO_responses_', make.names(myBrand))
 dir.create(geoDir, recursive = T, showWarnings = F)
-savePth <- file.path(geoDir, 'geo_responses.rds')
+savePth <- file.path(geoDir, paste0(make.names(myBrand), '_geo_responses_'))
 
-# Loop through the LLM Calls
+# Loop through the LLM calls, saving each answer as its own CSV
 allResponseList <- list()
-for (i in 1:nrow(calls)){
-  print(paste(i, 'of', nrow(calls), 
-              'model', calls$model[i],'question', calls$questionID[i]))
-  x <- askLLM(calls$prompt[i], model = calls$model[i])
-  allResponseList[[i]] <- x
-}
-
 for (i in 1:nrow(calls)) {
-  if (is.na(calls$answer[i])) {
-    print(paste(i, 'of', nrow(calls), calls$model[i], calls$questionID[i]))
-    calls$answer[i] <- askLLM(calls$prompt[i], model = calls$model[i])
-    saveRDS(calls, saveFile)
-    Sys.sleep(0.5) # be polite to the server
+  print(paste(i, 'of', nrow(calls),
+              'model', calls$model[i], 'question', calls$questionID[i]))
+  x  <- askLLM(calls$prompt[i], model = calls$model[i])
+  df <- calls[i, ]
+  df$answer <- x
+  if (is.na(x)) {
+    print('No answer came back; this row is dropped below')
   } else {
-    next
+    write.csv(df, paste0(savePth, i, '.csv'), row.names = F)
   }
+  allResponseList[[i]] <- df
 }
 
-# Rows that still failed (rerun the loop above to retry them)
-sum(is.na(calls$answer))
-calls <- calls[!is.na(calls$answer), ]
+# Stack the 100 rows back into one data frame
+allResponseDF <- do.call(rbind, allResponseList)
+
+# ID and drop NA responses
+sum(is.na(allResponseDF$answer))
+allResponseDF <- allResponseDF[!is.na(allResponseDF$answer), ]
 
 # Read a few answers before measuring anything
-calls$answer[1]
-calls$answer[sample(1:nrow(calls), 1)]
+cat(allResponseDF$answer[1])
+cat(allResponseDF$answer[sample(1:nrow(allResponseDF), 1)])
 
-### 4. KEYWORD SCANNING: share of answers that mention each brand
-# Only unbranded questions count; a branded question names your brand for you
-unbranded <- calls[calls$type == 'unbranded', ]
+### 4. KEYWORD SCANNING: share of answers that mention each brand when not prompted
+unbranded <- allResponseDF[allResponseDF$type == 'unbranded', ]
 nrow(unbranded)
 
 visibility <- data.frame(brand = allBrands, mentionRate = NA)
@@ -200,20 +198,22 @@ visibility <- visibility[order(visibility$mentionRate, decreasing = TRUE), ]
 visibility
 
 visibility$isMine <- visibility$brand == myBrand
-ggplot(visibility, aes(x = mentionRate, y = reorder(brand, mentionRate), fill = isMine)) +
+ggplot(visibility, aes(x = mentionRate, 
+                       y = reorder(brand, mentionRate), 
+                       fill = isMine)) +
   geom_col() +
   scale_fill_manual(values = c('grey60', 'darkred'), guide = 'none') +
   theme_gdocs() +
   labs(x = '% of unbranded answers that mention the brand', y = '',
        title = 'AI visibility: who gets recommended?')
 
-# Your brand's mention rate by model: do some models know you better?
+# Anchor brand's mention rate by model, do some models show preference?
 unbranded$mine <- grepl(myBrand, unbranded$answer, ignore.case = TRUE)
-byModel <- aggregate(mine ~ model, data = unbranded, mean)
-byModel$mine <- round(byModel$mine * 100, 1)
+byModel        <- aggregate(mine ~ model, data = unbranded, mean)
+byModel$mine   <- round(byModel$mine * 100, 1)
 byModel[order(byModel$mine, decreasing = TRUE), ]
 
-# ...and by question: which shopping situations include you?
+# ...and by question: which shopping situations include the anchor brand?
 byQuestion <- aggregate(mine ~ prompt, data = unbranded, mean)
 byQuestion$mine <- round(byQuestion$mine * 100, 1)
 byQuestion[order(byQuestion$mine, decreasing = TRUE), ]
