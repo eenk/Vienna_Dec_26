@@ -67,7 +67,7 @@ resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
 content(resp)$choices[[1]]$message$content
 
 # Swap the model: same request, a different company's model
-body$model <- 'google/gemini-2.5-flash'
+body$model <- 'anthropic/claude-sonnet-5.5'
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
 content(resp)$choices[[1]]$message$content
 
@@ -122,13 +122,13 @@ askLLM <- function(prompt,
   }
 }
 
-askLLM('Name three things Vienna is famous for.')
-askLLM('Name three things Vienna is famous for.', system = 'Answer like a pirate.')
+cat(askLLM('Name three things Vienna is famous for.'))
+cat(askLLM('Name three things Vienna is famous for.', system = 'Answer like a pirate.'))
 
-### 5. SAME QUESTION, MANY MODELS: the pattern behind the GEO activity
+### 5. Same question among models will have variation
 modelList <- c('openai/gpt-4o-mini',
-               'google/gemini-2.5-flash',
-               'mistralai/mistral-small-3.2-24b-instruct')
+               'google/gemini-4-hydrogen',
+               'qwen/qwen4-35b-a3b')
 question  <- 'What are the best running shoe brands for beginners?'
 
 results <- data.frame(model = modelList, answer = NA)
@@ -137,14 +137,13 @@ for (i in 1:length(modelList)) {
   results$answer[i] <- askLLM(question, model = modelList[i])
   Sys.sleep(0.5) # be polite to the server
 }
-results
+
+# Example one model
+results[1,1]
+cat(results[1,2])
 
 # Which models mention a brand at all?
 results$mentionsNike <- grepl('nike', results$answer, ignore.case = TRUE)
 results[, c('model', 'mentionsNike')]
-
-# Save the answers so you never pay for the same call twice
-dir.create('personalFiles', showWarnings = FALSE)
-saveRDS(results, 'personalFiles/openrouter_results.rds')
 
 # End
