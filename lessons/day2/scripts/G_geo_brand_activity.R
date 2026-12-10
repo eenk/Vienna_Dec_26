@@ -109,6 +109,18 @@ firstBrand <- function(answer, brands){
   return(winner)
 }
 
+# Builds the analyst prompt: one answer, one brand, and the JSON keys to return
+judgePrompt <- function(answer, brand){
+  p <- paste0('Brand: ', brand, '\n',
+              'Text to analyze:\n"""', answer, '"""\n',
+              'Return JSON with these keys:\n',
+              'mentioned: true or false, is the brand named in the text\n',
+              'rank: the position of the brand among all brands named (1 = first), or null\n',
+              'sentiment: "positive", "neutral", "negative" or "not mentioned" toward the brand\n',
+              'attributes: up to 3 short phrases the text associates with the brand, or an empty list')
+  return(p)
+}
+
 ### 1. YOUR BRAND: change these three lines
 myBrand     <- 'Hoka'
 myCategory  <- 'running shoes'
@@ -282,66 +294,53 @@ wordcloud(termFreq$word,
 # Keyword scanning cannot tell praise from criticism. Ask a model to read
 # each answer and return structured JSON we can count.
 judgeSystem <- 'You are a careful brand analyst. Reply with JSON only, no other text.'
-judgePrompt <- function(answer, brand){
-  p <- paste0('Brand: ', brand, '\n',
-              'Text to analyze:\n"""', answer, '"""\n',
-              'Return JSON with these keys:\n',
-              'mentioned: true or false, is the brand named in the text\n',
-              'rank: the position of the brand among all brands named (1 = first), or null\n',
-              'sentiment: "positive", "neutral", "negative" or "not mentioned" toward the brand\n',
-              'attributes: up to 3 short phrases the text associates with the brand, or an empty list')
-  return(p)
-}
-
-judgeFile <- file.path(geoDir, 'geo_judged.rds')
-if (file.exists(judgeFile)) {
-  judged <- readRDS(judgeFile)
-} else {
-  judged <- calls[, c('questionID', 'type', 'model', 'repeatNum', 'answer')]
-  judged$mentioned  <- NA
-  judged$rank       <- NA
-  judged$sentiment  <- NA
-  judged$attributes <- NA
-}
-
-for (i in 1:nrow(judged)) {
-  if (is.na(judged$sentiment[i])) {
-    print(paste('Judging', i, 'of', nrow(judged)))
-    raw <- askLLM(judgePrompt(judged$answer[i], myBrand),
-                  model = 'openai/gpt-4o-mini', system = judgeSystem,
-                  temperature = 0, maxTokens = 2000)
-    raw <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
-    parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
-    if (!is.null(parsed)) {
-      judged$mentioned[i]  <- isTRUE(parsed$mentioned)
-      judged$rank[i]       <- ifelse(is.null(parsed$rank), NA, parsed$rank)
-      judged$sentiment[i]  <- parsed$sentiment
-      judged$attributes[i] <- paste(unlist(parsed$attributes), collapse = '; ')
-    } else {
-      warning(paste('Could not read the JSON for row', i))
-    }
-    saveRDS(judged, judgeFile)
-    Sys.sleep(0.5)
+# The analyst reads every answer; each judgment is saved as its own CSV
+judgePth <- file.path(geoDir, paste0(make.names(myBrand), '_geo_judged_'))
+allJudgedList <- list()
+for (i in 1:nrow(allResponseDF)) {
+  print(paste('Judging', i, 'of', nrow(allResponseDF)))
+  raw <- askLLM(judgePrompt(allResponseDF$answer[i], myBrand),
+                model = 'openai/gpt-4o-mini', system = judgeSystem,
+                temperature = 0, maxTokens = 2000)
+  raw    <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
+  parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
+  df <- allResponseDF[i, c('questionID', 'type', 'model', 'repeatNum', 'answer')]
+  if (!is.null(parsed) && !is.null(parsed$sentiment)) {
+    df$mentioned  <- isTRUE(parsed$mentioned)
+    df$rank       <- ifelse(is.null(parsed$rank), NA, parsed$rank)
+    df$sentiment  <- parsed$sentiment
+    df$attributes <- paste(unlist(parsed$attributes), collapse = '; ')
+    write.csv(df, paste0(judgePth, i, '.csv'), row.names = F)
   } else {
-    next
+    df$mentioned  <- NA
+    df$rank       <- NA
+    df$sentiment  <- NA
+    df$attributes <- NA
+    print('Could not read the JSON; this row is dropped below')
   }
+  allJudgedList[[i]] <- df
 }
+
+# Stack the judgments into one data frame, then drop rows the analyst could not read
+judged <- do.call(rbind, allJudgedList)
+sum(is.na(judged$sentiment))
+judged <- judged[!is.na(judged$sentiment), ]
 
 # Sentiment toward your brand, by question type
 table(judged$type, judged$sentiment)
 
 # Average rank when mentioned on unbranded questions (1 = named first)
-judgedUnbranded <- judged[judged$type == 'unbranded' & judged$mentioned %in% TRUE, ]
-mean(judgedUnbranded$rank, na.rm = TRUE)
+judgedUnbranded <- judged[judged$type == 'unbranded' & judged$mentioned %in% T, ]
+mean(judgedUnbranded$rank, na.rm = T)
 aggregate(rank ~ model, data = judgedUnbranded, mean)
 
 # What the models associate with your brand
 attrs <- unlist(strsplit(tolower(judged$attributes), '; '))
 attrs <- attrs[!is.na(attrs) & attrs != '']
-head(sort(table(attrs), decreasing = TRUE), 15)
+head(sort(table(attrs), decreasing = T), 15)
 
 # Check the analyst: does it agree with keyword scanning?
-judged$keywordHit <- grepl(myBrand, judged$answer, ignore.case = TRUE)
+judged$keywordHit <- grepl(myBrand, judged$answer, ignore.case = T)
 table(keyword = judged$keywordHit, llm = judged$mentioned)
 # Read the disagreements. Who was wrong, the regex or the LLM?
 disagree <- which(judged$keywordHit != judged$mentioned)
@@ -363,7 +362,7 @@ facts <- paste0(
   paste(names(table(judged$sentiment)), table(judged$sentiment), collapse = ', '), '\n',
   'Top associated words: ', paste(head(termFreq$word, 15), collapse = ', '), '\n',
   'Top attributes from the analyst model: ',
-  paste(names(head(sort(table(attrs), decreasing = TRUE), 8)), collapse = ', '), '\n')
+  paste(names(head(sort(table(attrs), decreasing = T), 8)), collapse = ', '), '\n')
 cat(facts)
 
 brief <- askLLM(paste0('Using only these facts, write a 150 word brief for the ',
