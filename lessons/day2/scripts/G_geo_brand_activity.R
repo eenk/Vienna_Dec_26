@@ -290,7 +290,7 @@ wordcloud(termFreq$word,
           random.order = FALSE,
           colors       = brewer.pal(8, 'Reds')[4:8])
 
-### 6. A SECOND LLM AS ANALYST: read every answer and score it
+### 6. LLM as a JUDGE: read every answer and score it
 # Keyword scanning cannot tell praise from criticism. Ask a model to read
 # each answer and return structured JSON we can count.
 judgeSystem <- 'You are a careful brand analyst. Reply with JSON only, no other text.'
@@ -322,30 +322,32 @@ for (i in 1:nrow(allResponseDF)) {
 }
 
 # Stack the judgments into one data frame, then drop rows the analyst could not read
-judged <- do.call(rbind, allJudgedList)
-sum(is.na(judged$sentiment))
-judged <- judged[!is.na(judged$sentiment), ]
+allJudgedDF <- do.call(rbind, allJudgedList)
+sum(is.na(allJudgedDF$sentiment))
+allJudgedDF <- allJudgedDF[!is.na(allJudgedDF$sentiment), ]
 
 # Sentiment toward your brand, by question type
-table(judged$type, judged$sentiment)
+table(allJudgedDF$type, allJudgedDF$sentiment)
 
 # Average rank when mentioned on unbranded questions (1 = named first)
-judgedUnbranded <- judged[judged$type == 'unbranded' & judged$mentioned %in% T, ]
+judgedUnbranded <- allJudgedDF[allJudgedDF$type == 'unbranded' &
+                                 allJudgedDF$mentioned %in% T, ]
 mean(judgedUnbranded$rank, na.rm = T)
 aggregate(rank ~ model, data = judgedUnbranded, mean)
 
 # What the models associate with your brand
-attrs <- unlist(strsplit(tolower(judged$attributes), '; '))
-attrs <- attrs[!is.na(attrs) & attrs != '']
-head(sort(table(attrs), decreasing = T), 15)
+brandTerms <- unlist(strsplit(tolower(allJudgedDF$attributes), '; '))
+brandTerms <- brandTerms[!is.na(brandTerms) & brandTerms != '']
+head(sort(table(brandTerms), decreasing = T), 15)
 
 # Check the analyst: does it agree with keyword scanning?
-judged$keywordHit <- grepl(myBrand, judged$answer, ignore.case = T)
-table(keyword = judged$keywordHit, llm = judged$mentioned)
+allJudgedDF$keywordHit <- grepl(myBrand, allJudgedDF$answer, ignore.case = T)
+table(keyword = allJudgedDF$keywordHit, llm = allJudgedDF$mentioned)
+
 # Read the disagreements. Who was wrong, the regex or the LLM?
-disagree <- which(judged$keywordHit != judged$mentioned)
+disagree <- which(allJudgedDF$keywordHit != allJudgedDF$mentioned)
 if (length(disagree) > 0) {
-  judged$answer[disagree[1]]
+  allJudgedDF$answer[disagree[1]]
 } else {
   print('No disagreements')
 }
@@ -354,22 +356,22 @@ if (length(disagree) > 0) {
 myRate <- visibility$mentionRate[visibility$brand == myBrand]
 facts <- paste0(
   'Brand: ', myBrand, ' (', myCategory, ')\n',
-  'Mention rate on unbranded questions by brand (%): ',
+  'Mention rate on unbranded questions by brand (%): \n',
   paste(visibility$brand, visibility$mentionRate, sep = ' ', collapse = ', '), '\n',
-  myBrand, ' mention rate by model (%): ',
+  myBrand, ' mention rate by model (%): \n',
   paste(byModel$model, byModel$mine, sep = ' ', collapse = ', '), '\n',
   'Sentiment counts toward ', myBrand, ': ',
-  paste(names(table(judged$sentiment)), table(judged$sentiment), collapse = ', '), '\n',
-  'Top associated words: ', paste(head(termFreq$word, 15), collapse = ', '), '\n',
-  'Top attributes from the analyst model: ',
-  paste(names(head(sort(table(attrs), decreasing = T), 8)), collapse = ', '), '\n')
+  paste(names(table(allJudgedDF$sentiment)), table(allJudgedDF$sentiment), collapse = ', '), '\n',
+  'Top associated words: \n', paste(head(termFreq$word, 15), collapse = ', '), '\n',
+  'Top attributes from the analyst model: \n',
+  paste(names(head(sort(table(brandTerms), decreasing = T), 8)), collapse = ', '), '\n')
 cat(facts)
 
 brief <- askLLM(paste0('Using only these facts, write a 150 word brief for the ',
                        myBrand, ' chief marketing officer on how AI assistants ',
                        'portray the brand and two actions to improve its visibility.\n\n',
                        facts),
-                model = 'google/gemini-2.5-flash', maxTokens = 2000)
+                model = 'anthropic/claude-haiku-5.5', maxTokens = 2000)
 cat(brief)
 # Before you use it: does every number in the brief match the facts above?
 
