@@ -17,7 +17,7 @@ library(RColorBrewer)
 library(tidytext)
 library(dplyr)
 library(tidyr)
-library(radarchart)
+library(echarts4r)
 options(stringsAsFactors = FALSE, timeout = 300)
 
 ### 0. CUSTOM FUNCTIONS
@@ -315,7 +315,16 @@ tmp    <- prop.table(tmp, 2)
 plotDF <- data.frame(labels = nrcRadar[, 1], round(tmp * 100, 1), row.names = NULL)
 plotDF
 
-chartJSRadar(scores = plotDF, labelSize = 10, showLegend = TRUE)
+# Radar chart with echarts4r: one polygon per group
+# The loop adds each group column as its own series; max sets a shared outer ring
+maxShare   <- ceiling(max(plotDF[, 2:ncol(plotDF)]))
+radarChart <- e_charts(plotDF, labels)
+for (i in 2:ncol(plotDF)) {
+  radarChart <- e_radar_(radarChart, names(plotDF)[i], max = maxShare, name = names(plotDF)[i])
+}
+radarChart |>
+  e_tooltip(trigger = 'item') |>
+  e_title('Share of emotion words by group (%)')
 
 # NEXT: the GEO brand activity uses these same steps on your LLM responses.
 # Your responses become txt$comments, your brand becomes a custom stop word,

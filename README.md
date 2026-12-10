@@ -52,21 +52,13 @@ install.packages(c(
 ))
 ```
 
-One package, `radarchart` (the emotion radar chart in the Airbnb NLP script), was removed from CRAN in May 2026, so `install.packages('radarchart')` fails. Install the last CRAN version from the archive instead. It is plain R code, so it works on Mac and Windows:
-
-```r
-install.packages('https://cran.r-project.org/src/contrib/Archive/radarchart/radarchart_0.3.1.tar.gz',
-                 repos = NULL,
-                 type  = 'source')
-```
-
 To check everything installed, run this. It lists any package that is still missing.
 
 ```r
 pkgs <- c('caret', 'rpart', 'rpart.plot', 'randomForest', 'ranger', 'e1071',
           'glmnet', 'vtreat', 'MLmetrics', 'triangle', 'dplyr', 'tidyr',
           'ggplot2', 'ggthemes', 'echarts4r', 'RColorBrewer', 'tm', 'qdapRegex',
-          'tidytext', 'text2vec', 'wordcloud', 'radarchart', 'httr', 'jsonlite',
+          'tidytext', 'text2vec', 'wordcloud', 'httr', 'jsonlite',
           'DALEX', 'fairmodels', 'rmarkdown', 'knitr', 'flexdashboard', 'DT')
 pkgs[!pkgs %in% rownames(installed.packages())]
 ```
