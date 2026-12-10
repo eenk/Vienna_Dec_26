@@ -315,12 +315,12 @@ tmp    <- prop.table(tmp, 2)
 plotDF <- data.frame(labels = nrcRadar[, 1], round(tmp * 100, 1), row.names = NULL)
 plotDF
 
-# Radar chart with echarts4r: one e_radar() per group
+# Radar chart with echarts4r: one e_radar() per group, rings every 10%
 plotDF |>
   e_charts(labels) |>
   e_radar(top_rated, max = 40, name = 'Top rated') |>
   e_radar(lower_rated, max = 40, name = 'Lower rated') |>
-  e_radar_opts(splitNumber = 4) # rings every 10% |>
+  e_radar_opts(splitNumber = 4) |>
   e_tooltip(trigger = 'item') |>
   e_title('Share of emotion words by group (%)')
 
