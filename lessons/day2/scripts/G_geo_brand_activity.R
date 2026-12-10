@@ -131,18 +131,15 @@ questions <- data.frame(
 questions$questionID <- paste0('Q', 1:nrow(questions))
 questions
 
-# Five cheap models from different companies
+# Five models from different companies
 # https://openrouter.ai/models
 modelList <- c('openai/gpt-5.4',
                'google/gemini-4-hydrogen',
-               'anthropic/claude-sonnet-latest',
+               'anthropic/claude-sonnet-5.5',
                'deepseek/deepseek-v4.1-flash',
                'qwen/qwen4-35b-a3b')
 
-# Check every model id is still offered; swap any that print FALSE using
-# the model list code in E_openrouter_basics.R
-# httr::content() parses the JSON into a list; pull the id from each model
-# (:: again because tm masks content(), see askLLM() above)
+# Check that the models are still offered
 liveModels <- httr::content(GET('https://openrouter.ai/api/v1/models'))
 liveModels <- sapply(liveModels$data, function(x) x$id)
 modelList %in% liveModels
@@ -156,20 +153,19 @@ calls <- merge(calls, questions, by = 'questionID')
 calls$answer <- NA
 nrow(calls) # 100
 
-### 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
-# Your GEO files get their own folder inside personalFiles, named for your brand
-# make.names() turns the brand into a safe folder name, e.g. 'On Running' becomes 'On.Running'
+### 3. COLLECT: 100 calls in a brand name folder
 geoDir <- paste0('personalFiles/GEO_responses_', make.names(myBrand))
 dir.create(geoDir, recursive = T, showWarnings = F)
-saveFile <- file.path(geoDir, 'geo_responses.rds')
+savePth <- file.path(geoDir, 'geo_responses.rds')
 
-# If you already started, pick up where you left off
-if (file.exists(saveFile)) {
-  calls <- readRDS(saveFile)
-} else {
-  saveRDS(calls, saveFile)
+# Loop through the LLM Calls
+allResponseList <- list()
+for (i in 1:nrow(calls)){
+  print(paste(i, 'of', nrow(calls), 
+              'model', calls$model[i],'question', calls$questionID[i]))
+  x <- askLLM(calls$prompt[i], model = calls$model[i])
+  allResponseList[[i]] <- x
 }
-sum(is.na(calls$answer)) # calls still to make
 
 for (i in 1:nrow(calls)) {
   if (is.na(calls$answer[i])) {
