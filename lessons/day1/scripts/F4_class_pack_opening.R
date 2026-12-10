@@ -11,9 +11,9 @@ library(triangle)
 options(scipen = 999)
 
 # Functions from the lab
-source('https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/investment_sim_mtg/scripts/Z_mtg_functions.R')
+source('https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/scripts/F_mtg_functions.R')
 
-dataPath <- 'https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/investment_sim_mtg/data/'
+dataPath <- 'https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/data/'
 rf   <- read.csv(paste0(dataPath, 'reality_fracture_play_booster.csv'))
 odds <- read.csv(paste0(dataPath, 'play_booster_collation.csv'))
 odds$probability[is.na(odds$probability)] <- 0.005

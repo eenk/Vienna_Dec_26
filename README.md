@@ -13,12 +13,16 @@ The syllabus is in [`syllabus/`](syllabus/).
 | `personalFiles/` | Your working folder: save copies of scripts and your assignments here; git ignores its contents |
 | `winter_module_assignments/PreModuleAssignment/` | Pre-module assignment for each track (basic, advanced, master), due December 11 |
 | `winter_module_assignments/PostModuleAssignment/` | Post-module used car assignment data for each track, due January 11 |
-| `lessons/day1/` | Day 1 decks and scripts: executive decision challenge, data science workflow, trees and forests, writing R functions, Lending Club case |
-| `lessons/day1/bramble_plus/` | Bramble+ executive decision challenge (no coding) |
-| `lessons/day1/investment_sim_mtg/` | Magic: The Gathering investment simulation: functions lab and live pack opening |
-| `docs/` | Pages published with GitHub Pages, including the Bramble+ dashboard |
-| `lessons/day2/` | Day 2 decks and scripts: Lending Club wrap up, AI ethics and bias, adaptive mindset, OpenRouter, NLP and the GEO brand activity |
+| `lessons/day1/` | Day 1 decks, numbered in teaching order: welcome (AA), workflow and preprocessing (A), decision trees (B), random forests (C), writing R functions (E), the Magic: The Gathering investment simulation (F) and consumer credit (G) |
+| `lessons/day1/data/` | Day 1 data: the Magic: The Gathering price lists, pack odds and pack opening sheets |
+| `lessons/day1/scripts/` | Day 1 R scripts, lettered to match the decks |
+| `lessons/day1/bramble_plus/` | Bramble+ executive decision challenge (no coding): scenario brief, role memos and the dashboard source |
+| `lessons/day2/` | Day 2 decks: visualization (AA), AI ethics (A), AI bias (B), adaptive mindset (C), OpenRouter (E), NLP and GEO (F), RAG and agents (H) |
+| `lessons/day2/data/` | Day 2 Wi-Fi backups: Airbnb reviews and the NRC lexicon |
+| `lessons/day2/scripts/` | Day 2 R scripts, lettered to match the decks |
+| `lessons/day2/ethics_articles/` | Readings for the AI ethics session, with optional extras |
 | `lessons/day2/pdca_exercise/` | Plan, Do, Check, Adjust group exercise: deck, AI Value Canvas, peer review sheet and scenario cards |
+| `docs/` | Pages published with GitHub Pages: the Bramble+ dashboard and the Agentic SWOT page |
 
 ## Before Day 1
 

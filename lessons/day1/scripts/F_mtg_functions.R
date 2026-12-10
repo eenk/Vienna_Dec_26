@@ -1,7 +1,7 @@
 #' Ted Kwartler
 #' Dec 11, 2026
 #' Purpose: Every function from the MTG investment lab in one file.
-#'          source() this if you fall behind, or to run D_class_pack_opening.R.
+#'          source() this if you fall behind, or to run F4_class_pack_opening.R.
 #'          The KEY script builds each function step by step.
 
 library(triangle)

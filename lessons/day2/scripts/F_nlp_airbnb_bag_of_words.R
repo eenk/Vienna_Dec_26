@@ -54,8 +54,8 @@ bigramTokens <- function(x){
 # Open Vienna_Dec_26.Rproj first so the backup paths below work
 zipURL    <- 'https://github.com/kwartler/teaching-datasets/raw/refs/heads/main/Airbnb-boston_only.zip'
 nrcURL    <- 'https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/nrc.csv'
-backupCSV <- 'lessons/data/airbnb_boston_reviews_3k.csv' # Wi-Fi backup: the 3,000 reviews we sample below
-backupNRC <- 'lessons/data/nrc.csv'
+backupCSV <- 'lessons/day2/data/airbnb_boston_reviews_3k.csv' # Wi-Fi backup: the 3,000 reviews we sample below
+backupNRC <- 'lessons/day2/data/nrc.csv'
 
 tmpZip <- tempfile(fileext = '.zip')
 gotZip <- tryCatch({
@@ -140,8 +140,8 @@ lowerIdx <- sample(which(reviews$ratingGroup == 'lower_rated'), 1500)
 txt      <- reviews[c(topIdx, lowerIdx), ]
 table(txt$ratingGroup)
 
-# This sample is what lessons/data/airbnb_boston_reviews_3k.csv holds
-#write.csv(txt, 'lessons/data/airbnb_boston_reviews_3k.csv', row.names = FALSE)
+# This sample is what lessons/day2/data/airbnb_boston_reviews_3k.csv holds
+#write.csv(txt, 'lessons/day2/data/airbnb_boston_reviews_3k.csv', row.names = FALSE)
 
 # Substitutions before cleaning
 # Phones type curly apostrophes; make them straight so "it’s" matches the stop word "it's"

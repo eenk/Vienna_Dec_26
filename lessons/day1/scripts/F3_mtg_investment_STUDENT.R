@@ -14,7 +14,7 @@ library(triangle)
 options(scipen = 999)
 
 # Where the class data lives
-dataPath <- 'https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/investment_sim_mtg/data/'
+dataPath <- 'https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/data/'
 
 ### 0. WARM UP - one card, one price
 
