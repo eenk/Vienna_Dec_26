@@ -315,14 +315,12 @@ tmp    <- prop.table(tmp, 2)
 plotDF <- data.frame(labels = nrcRadar[, 1], round(tmp * 100, 1), row.names = NULL)
 plotDF
 
-# Radar chart with echarts4r: one polygon per group
-# The loop adds each group column as its own series; max sets a shared outer ring
-maxShare   <- ceiling(max(plotDF[, 2:ncol(plotDF)]))
-radarChart <- e_charts(plotDF, labels)
-for (i in 2:ncol(plotDF)) {
-  radarChart <- e_radar_(radarChart, names(plotDF)[i], max = maxShare, name = names(plotDF)[i])
-}
-radarChart |>
+# Radar chart with echarts4r: one e_radar() per group
+plotDF |>
+  e_charts(labels) |>
+  e_radar(top_rated, max = 40, name = 'Top rated') |>
+  e_radar(lower_rated, max = 40, name = 'Lower rated') |>
+  e_radar_opts(splitNumber = 4) # rings every 10% |>
   e_tooltip(trigger = 'item') |>
   e_title('Share of emotion words by group (%)')
 
