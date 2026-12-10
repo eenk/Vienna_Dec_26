@@ -76,7 +76,7 @@ askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 300,
+                   maxTokens   = 600,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
 
   # Build the messages; the system message is optional
@@ -87,10 +87,13 @@ askLLM <- function(prompt,
                  list(role = 'user',   content = prompt))
   }
 
+  # reasoning: newer models "think" before answering; low effort keeps answers fast,
+  # and exclude = T returns only the answer, not the thinking
   body <- list(model       = model,
                messages    = msgs,
                temperature = temperature,
-               max_tokens  = maxTokens)
+               max_tokens  = maxTokens,
+               reasoning   = list(effort = 'low', exclude = T))
 
   resp <- POST('https://openrouter.ai/api/v1/chat/completions',
                add_headers(Authorization  = paste('Bearer', key),
@@ -105,7 +108,13 @@ askLLM <- function(prompt,
                   content(resp)$error$message))
     answer <- NA
   }
-  return(answer)
+  # A model can spend its whole token budget thinking and return no text
+  emptyAnswer <- is.null(answer) || length(answer) == 0 || nchar(answer) == 0
+  if (emptyAnswer) {
+    return(NA)
+  } else {
+    return(answer)
+  }
 }
 
 askLLM('Name three things Vienna is famous for.')

@@ -26,7 +26,7 @@ askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 400,
+                   maxTokens   = 600,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
   if (is.null(system)) {
     msgs <- list(list(role = 'user', content = prompt))
@@ -34,22 +34,33 @@ askLLM <- function(prompt,
     msgs <- list(list(role = 'system', content = system),
                  list(role = 'user',   content = prompt))
   }
+  # reasoning: newer models "think" before answering; low effort keeps answers fast,
+  # and exclude = T returns only the answer, not the thinking, so it stays out of the text analysis
   body <- list(model       = model,
                messages    = msgs,
                temperature = temperature,
-               max_tokens  = maxTokens)
+               max_tokens  = maxTokens,
+               reasoning   = list(effort = 'low', exclude = T))
   resp <- POST('https://openrouter.ai/api/v1/chat/completions',
                add_headers(Authorization  = paste('Bearer', key),
                            `Content-Type` = 'application/json'),
                body = toJSON(body, auto_unbox = TRUE))
+  # httr::content() not content(): library(tm) loads the NLP package, which has its own
+  # content() function and masks httr's. The :: tells R exactly which package to use
   if (status_code(resp) == 200) {
-    answer <- content(resp)$choices[[1]]$message$content
+    answer <- httr::content(resp)$choices[[1]]$message$content
   } else {
     warning(paste('Status', status_code(resp), 'from', model, ':',
-                  content(resp)$error$message))
+                  httr::content(resp)$error$message))
     answer <- NA
   }
-  return(answer)
+  # A model can spend its whole token budget thinking and return no text
+  emptyAnswer <- is.null(answer) || length(answer) == 0 || nchar(answer) == 0
+  if (emptyAnswer) {
+    return(NA)
+  } else {
+    return(answer)
+  }
 }
 
 # Lower case that returns NA instead of stopping on a strange character
@@ -130,8 +141,10 @@ modelList <- c('openai/gpt-5.4',
 
 # Check every model id is still offered; swap any that print FALSE using
 # the model list code in E_openrouter_basics.R
-liveModels <- fromJSON(content(GET('https://openrouter.ai/api/v1/models'),
-                               as = 'text', encoding = 'UTF-8'))$data$id
+# httr::content() parses the JSON into a list; pull the id from each model
+# (:: again because tm masks content(), see askLLM() above)
+liveModels <- httr::content(GET('https://openrouter.ai/api/v1/models'))
+liveModels <- sapply(liveModels$data, function(x) x$id)
 modelList %in% liveModels
 
 # Every combination of question, model and repeat: one row per call
@@ -289,7 +302,7 @@ for (i in 1:nrow(judged)) {
     print(paste('Judging', i, 'of', nrow(judged)))
     raw <- askLLM(judgePrompt(judged$answer[i], myBrand),
                   model = 'openai/gpt-4o-mini', system = judgeSystem,
-                  temperature = 0, maxTokens = 200)
+                  temperature = 0, maxTokens = 400)
     raw <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
     parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
     if (!is.null(parsed)) {
