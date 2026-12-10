@@ -12,8 +12,7 @@ R scripts for Day 1, lettered in the order we use them in class.
 | `E_inn_hotels_functions_STUDENT.R` | Writing R functions: refactor the INN Hotels challenge into reusable functions (fill in the blanks) |
 | `F1_sample_w_probs.R` | Investment simulation warm up: `sample()` with probability weights |
 | `F2_triangle_example.R` | Investment simulation warm up: the triangle distribution for card prices |
-| `F3_mtg_investment_BASIC_STUDENT.R` | Investment simulation, fill in the blanks version with hints |
-| `F3_mtg_investment_STUDENT.R` | Investment simulation: function names, inputs and steps are given; students write the bodies |
+| `F3_mtg_investment_STUDENT.R` | Investment simulation: practice function mechanics (`function()`, inputs, defaults, `if`/`else`, `return()`, loops, passing a function in) by filling in 10 blanks; the Magic logic is already written |
 | `F4_class_pack_opening.R` | In class: price the real pulls from the booster box and compare them with simulated packs |
 | `F_mtg_functions.R` | Every investment simulation function in one file; `source()` it if you fall behind |
 | `G_consumer_credit_training.R` | LendingClub credit risk: treat the variables and fit a cross-validated logistic regression with caret; explore the cutoff |
