@@ -5,8 +5,6 @@
 #'          You pick a brand, ask 5 models 10 questions twice (100 calls),
 #'          then measure your brand's visibility with keyword scanning, bag of
 #'          words, and a second LLM acting as an analyst.
-#' Builds on: E_openrouter_basics.R (askLLM) and F_nlp_airbnb_bag_of_words.R
-#' Cost: roughly 200 short calls on cheap models, well under 1 USD
 
 # library & options
 library(httr)
@@ -123,11 +121,12 @@ questions$questionID <- paste0('Q', 1:nrow(questions))
 questions
 
 # Five cheap models from different companies
-modelList <- c('openai/gpt-4o-mini',
-               'google/gemini-2.5-flash',
-               'mistralai/mistral-small-3.2-24b-instruct',
-               'meta-llama/llama-3.3-70b-instruct',
-               'deepseek/deepseek-chat')
+# https://openrouter.ai/models
+modelList <- c('openai/gpt-5.4',
+               'google/gemini-4-hydrogen',
+               'anthropic/claude-sonnet-latest',
+               'deepseek/deepseek-v4.1-flash',
+               'qwen/qwen4-35b-a3b')
 
 # Check every model id is still offered; swap any that print FALSE using
 # the model list code in E_openrouter_basics.R
