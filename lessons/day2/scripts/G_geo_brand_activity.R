@@ -218,7 +218,7 @@ byModel        <- aggregate(mine ~ model, data = unbranded, mean)
 byModel$mine   <- round(byModel$mine * 100, 1)
 byModel[order(byModel$mine, decreasing = TRUE), ]
 
-# ...and by question: which shopping situations include the anchor brand?
+# Now by question: which shopping situations include the anchor brand?
 byQuestion <- aggregate(mine ~ prompt, data = unbranded, mean)
 byQuestion$mine <- round(byQuestion$mine * 100, 1)
 byQuestion[order(byQuestion$mine, decreasing = TRUE), ]
@@ -232,11 +232,14 @@ sort(table(unbranded$firstNamed, useNA = 'ifany'), decreasing = TRUE)
 
 # Same question, same model, asked twice: did the answer change?
 repeatCheck <- aggregate(mine ~ questionID + model, data = unbranded, sum)
-table(repeatCheck$mine) # 1 means your brand showed up in only one of the two tries
+repeatCheck
+
+# Tally how often anchor brand is mentioned by model by question out of 2 changes.
+table(repeatCheck$mine) 
 
 ### 5. BAG OF WORDS: top words and a word cloud
 # Every answer that mentions your brand, branded and unbranded questions
-mineTxt <- calls[grepl(myBrand, calls$answer, ignore.case = TRUE), ]
+mineTxt <- allResponseDF[grepl(myBrand, allResponseDF$answer, ignore.case = TRUE), ]
 nrow(mineTxt)
 
 # LLM answers use markdown (**bold**, ### headers); strip the symbols
