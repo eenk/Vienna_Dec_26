@@ -157,8 +157,9 @@ calls$answer <- NA
 nrow(calls) # 100
 
 ### 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
-# Your GEO files get their own folder inside personalFiles
-geoDir <- 'personalFiles/GEO_responses'
+# Your GEO files get their own folder inside personalFiles, named for your brand
+# make.names() turns the brand into a safe folder name, e.g. 'On Running' becomes 'On.Running'
+geoDir <- paste0('personalFiles/GEO_responses_', make.names(myBrand))
 dir.create(geoDir, recursive = T, showWarnings = F)
 saveFile <- file.path(geoDir, 'geo_responses.rds')
 
