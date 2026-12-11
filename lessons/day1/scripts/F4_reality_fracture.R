@@ -70,6 +70,8 @@ length(subset(totalRevenue$packVal,
               totalRevenue$packVal <= boxPrice)) / nrow(totalRevenue)
 
 # The box we opened in class: collector numbers from the class form
+# Backup: a simulated class opening in the same layout as the form
+# pulls <- read.csv('https://raw.githubusercontent.com/kwartler/Vienna_Dec_26/refs/heads/main/lessons/day1/data/class_pulls_example.csv')
 pulls <- read.csv("https://docs.google.com/spreadsheets/d/1XoeIth0rZ3DCif2WAUECVQeWZArobTCJJrJm8SrZXmE/gviz/tq?tqx=out:csv&sheet=Form%20Responses%201")
 classNumbers <- trimws(unlist(strsplit(pulls[,4], ",")))
 
