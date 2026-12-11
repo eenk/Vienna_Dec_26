@@ -347,7 +347,7 @@ table(keyword = allJudgedDF$keywordHit, llm = allJudgedDF$mentioned)
 # Read the disagreements. Who was wrong, the regex or the LLM?
 disagree <- which(allJudgedDF$keywordHit != allJudgedDF$mentioned)
 if (length(disagree) > 0) {
-  allJudgedDF$answer[disagree[1]]
+  cat(allJudgedDF$answer[disagree[1]])
 } else {
   print('No disagreements')
 }
