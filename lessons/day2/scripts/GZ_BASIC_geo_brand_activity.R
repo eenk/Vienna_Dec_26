@@ -133,6 +133,8 @@ allBrandDF <- allBrandDF[allBrandDF$brand %in% topBrands, ]
 
 ### 5. ONE DOCUMENT PER BRAND: paste all of a brand's text together
 brandDocs <- aggregate(text ~ brand, data = allBrandDF, FUN = paste, collapse = ' ')
+# Curly apostrophes (you’ll) miss the stop words, so make them straight (you'll)
+brandDocs$text <- gsub('‘|’', "'", brandDocs$text)
 brandDocs$brand
 
 ### 6. CLEAN IT
