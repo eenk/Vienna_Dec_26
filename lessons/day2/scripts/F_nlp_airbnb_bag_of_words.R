@@ -103,6 +103,7 @@ reviews <- reviews[!grepl('automated posting', reviews$comments), ]
 
 # A crude language filter: English reviews almost always contain "the" or "and"
 # \\b is a word boundary so "theme" or "band" do not count
+# In a multi-language setting you can use the library cld2 to get actual languages.
 english <- grepl('\\b(the|and)\\b', reviews$comments, ignore.case = TRUE)
 table(english)
 head(reviews$comments[!english], 3)
@@ -133,7 +134,7 @@ ggplot(scanDF, aes(x = pct, y = keyword, fill = ratingGroup)) +
   theme_gdocs() +
   labs(x = '% of reviews mentioning the keyword', y = '')
 
-### 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group
+### 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group during class
 set.seed(1234)
 topIdx   <- sample(which(reviews$ratingGroup == 'top_rated'), 1500)
 lowerIdx <- sample(which(reviews$ratingGroup == 'lower_rated'), 1500)
@@ -281,6 +282,7 @@ bing     <- get_sentiments('bing')
 bingSent <- inner_join(tidyText, bing, by = c('term' = 'word'))
 head(bingSent)
 
+# In a longer course you would account for length of documents not just frequency i.e. the density of the positive words within a passage.
 polarity <- aggregate(count ~ document + sentiment, bingSent, sum)
 polarity
 
@@ -291,7 +293,8 @@ negs$pctNegative <- round(negs$count / totals$count[match(negs$document, totals$
 negs
 
 # Which negative words drive the lower rated group?
-lowerNeg <- bingSent[bingSent$document == 'lower_rated' & bingSent$sentiment == 'negative', ]
+lowerNeg <- bingSent[bingSent$document == 'lower_rated' & 
+                       bingSent$sentiment == 'negative', ]
 head(lowerNeg[order(lowerNeg$count, decreasing = TRUE), ], 10)
 
 # Emotion with the NRC lexicon: 8 emotions plus positive and negative
