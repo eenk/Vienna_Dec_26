@@ -196,6 +196,7 @@
 
 <div id="controls">
   <button id="pauseBtn" title="Pause" onclick="togglePause()">&#10074;&#10074;</button>
+  <button id="nextBtn" title="Advance to the next phase" onclick="advance()">&#9197;</button>
   <button id="resetBtn" title="Reset" onclick="resetAll()">&#8634;</button>
 </div>
 
@@ -292,6 +293,28 @@
         startPhase(current + 1);
       } else {
         clearInterval(ticker);
+        current = -1;
+        el('done').classList.add('active');
+        el('done').scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }
+    }
+  }
+
+  // Skip to the next phase. After a reset, the first click starts PLAN,
+  // so clicking three times jumps straight to CHECK.
+  function advance() {
+    clearInterval(ticker);
+    el('sound').pause();
+    document.body.classList.remove('flash');
+    if (current < 0) {
+      startPhase(0);
+    } else {
+      var node = el(phases[current].id);
+      node.classList.remove('active');
+      node.classList.add('done');
+      if (current < phases.length - 1) {
+        startPhase(current + 1);
+      } else {
         current = -1;
         el('done').classList.add('active');
         el('done').scrollIntoView({ behavior: 'smooth', block: 'center' });
