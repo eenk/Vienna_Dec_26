@@ -26,8 +26,9 @@ table(cards$R)
 
 # "Open" a pack
 # Today's packs are built differently from 2018, so this is an approximation:
-# about 1 pack in 7 has a mythic, and every pack has a foil
-onePack <- crackPack(cards, packsPerMythic = 7, packsPerFoil = 1)
+# about 1 pack in 7 has a mythic
+# New sets, foil should be done by rarity which would mean revising the functions
+onePack <- crackPack(cards, packsPerMythic = 7, packsPerFoil = 6)
 
 # Value the pack
 packVals <- cardValues(onePack, verbose = T)
@@ -40,7 +41,7 @@ for(j in 1:100){
   cat('box')
   eachPackValue <- vector()
   for(i in 1:30){
-    onePack <- crackPack(cards, packsPerMythic = 7, packsPerFoil = 1)
+    onePack <- crackPack(cards, packsPerMythic = 7, packsPerFoil = 6)
     packVals <- cardValues(onePack, verbose = F)
     eachPackValue[i] <- packVals
 
