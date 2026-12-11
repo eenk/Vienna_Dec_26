@@ -14,7 +14,7 @@ R scripts for Day 1, lettered in the order we use them in class.
 | `F2_triangle_example.R` | Investment simulation warm up: the triangle distribution |
 | `F3_NonTraditionalMkts.R` | Guilds of Ravnica: open a pack, value it, simulate 100 boxes and compare with the box price |
 | `F4_reality_fracture.R` | Reality Fracture: the same simulation, then the box we opened in class |
-| `F_Z_crackPack.R`, `F_Z_cardValues.R` | The two functions the F3 and F4 scripts load, to read along |
+| `FZ_crackPack.R`, `FZ_cardValues.R` | The two functions the F3 and F4 scripts load, to read along |
 | `G_consumer_credit_training.R` | LendingClub credit risk: treat the variables and fit a cross-validated logistic regression with caret; explore the cutoff |
 | `H_consumer_credit_scoring.R` | Score new LendingClub notes and plot risk vs. reward to pick loans to fund |
 
