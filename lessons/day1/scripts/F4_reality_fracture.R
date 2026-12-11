@@ -75,10 +75,14 @@ length(subset(totalRevenue$packVal,
 pulls <- read.csv("https://docs.google.com/spreadsheets/d/1XoeIth0rZ3DCif2WAUECVQeWZArobTCJJrJm8SrZXmE/gviz/tq?tqx=out:csv&sheet=Form%20Responses%201")
 classNumbers <- trimws(unlist(strsplit(pulls[,4], ",")))
 
-# Look up each card; tokens (T) and typos are dropped
-classCards <- cards[match(classNumbers, cards$number), ]
-classCards <- classCards[!is.na(classCards$R), ]
-classCards$foil <- F
+# Foils were entered with an f, like 145f: note them, then drop the f to look the card up
+isFoil       <- grepl("f$", classNumbers, ignore.case = T)
+classNumbers <- sub("f$", "", classNumbers, ignore.case = T)
+
+# Look up each card and mark its foil status; tokens (T) and typos are dropped
+classCards      <- cards[match(classNumbers, cards$number), ]
+classCards$foil <- isFoil
+classCards      <- classCards[!is.na(classCards$R), ]
 
 # Value our box the same way
 classBox <- cardValues(classCards, verbose = F)
