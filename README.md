@@ -14,7 +14,7 @@ The syllabus is in [`syllabus/`](syllabus/).
 | `winter_module_assignments/PreModuleAssignment/` | Pre-module assignment for each track (basic, advanced, master), due December 11 |
 | `winter_module_assignments/PostModuleAssignment/` | Post-module used car assignment data for each track, due January 11 |
 | `lessons/day1/` | Day 1 decks, numbered in teaching order: welcome (AA), workflow and preprocessing (A), decision trees (B), random forests (C), writing R functions (E), the Magic: The Gathering investment simulation (F) and consumer credit (G) |
-| `lessons/day1/data/` | Day 1 data: the Magic: The Gathering price lists, pack odds and pack opening sheets |
+| `lessons/day1/data/` | Points to the Magic: The Gathering card lists in kwartler/teaching-datasets |
 | `lessons/day1/scripts/` | Day 1 R scripts, lettered to match the decks |
 | `lessons/day1/bramble_plus/` | Bramble+ executive decision challenge (no coding): scenario brief, role memos and the dashboard source |
 | `lessons/day2/` | Day 2 decks: visualization (AA), AI ethics (A), AI bias (B), adaptive mindset (C), OpenRouter (E), NLP and GEO (F), RAG and agents (H) |

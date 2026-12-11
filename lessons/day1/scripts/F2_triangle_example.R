@@ -27,9 +27,4 @@ dist <- rtriangle(10000,a, b, c)
 # Quick plot
 plot(hist(dist))
 
-# A card: lowest listing $3.00, market $4.99. Most sales land near market.
-cardSales <- rtriangle(10000, a = 3, b = 4.99, c = 4.99)
-hist(cardSales, main = 'Simulated sale prices for one card')
-mean(cardSales)
-
 # End
