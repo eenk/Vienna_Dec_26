@@ -12,6 +12,7 @@ library(rpart.plot) #visualizing
 
 # Bring in some data
 dat <- read.csv('https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/bank2.csv')
+#dat$duration <- NULL
 
 # Partitioning
 splitPercent <- round(nrow(dat) * .9)
@@ -77,7 +78,7 @@ rm(list=ls())
 
 ### Now with more data
 dat <- read.csv('https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/bank-full_v2.csv') # now a bit more data to approximate a real scenario
-
+# dat$duration <- NULL
 
 # To save time in class, we are only training on 50% of the data
 splitPercent <- round(nrow(dat) * .5)
@@ -102,8 +103,8 @@ fit <- train(as.factor(y) ~., #formula based
              # caret's rpart method does recursive partitioning (trees)
              method = "rpart", 
              # Define a range for the cp to test
-             tuneGrid = data.frame(cp = c(0.0001, 0.001,0.01, 0.05, 0.07)), 
-             # i.e. a node needs at least 1 record to split and every terminal node keeps at least 2 records
+             tuneGrid = data.frame(cp = c(0.0001, 0.0005, 0.001, 0.002, 0.005, 0.01)),,
+             # minsplit is how many customers you need before you're allowed to ask another question; minbucket is how many must land in each answer.
              control = rpart.control(minsplit = 1, minbucket = 2)) 
 
 # Or without the comments:
@@ -119,12 +120,20 @@ fit
 plot(fit)
 
 # Plot a pruned tree
-if (!is.null(dev.list())) {
-  dev.off()
-} else {
-  NULL
+dev.off()
+prp(fit$finalModel, extra = 1, digits = -5)
+
+# Better explanation
+# Custom leaf label: prediction, acceptance rate and share of customers
+leafLabel <- function(x, labs, digits, varlen){
+  acceptRate <- round(x$frame$yval2[, 5] * 100)
+  shareAll   <- round(x$frame$yval2[, 6] * 100)
+  newLabs    <- paste0(labs, '\naccept ', acceptRate, '%\n', shareAll, '% of customers')
+  return(newLabs)
 }
-prp(fit$finalModel, extra = 1)
+
+prp(fit$finalModel, node.fun = leafLabel,
+    yes.text = 'true', no.text = 'false')
 
 # Make some predictions on the training set
 trainCaret <- predict(fit, trainDat)

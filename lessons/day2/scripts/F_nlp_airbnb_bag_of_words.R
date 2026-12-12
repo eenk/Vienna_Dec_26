@@ -17,7 +17,7 @@ library(RColorBrewer)
 library(tidytext)
 library(dplyr)
 library(tidyr)
-library(radarchart)
+library(echarts4r)
 options(stringsAsFactors = FALSE, timeout = 300)
 
 ### 0. CUSTOM FUNCTIONS
@@ -54,8 +54,8 @@ bigramTokens <- function(x){
 # Open Vienna_Dec_26.Rproj first so the backup paths below work
 zipURL    <- 'https://github.com/kwartler/teaching-datasets/raw/refs/heads/main/Airbnb-boston_only.zip'
 nrcURL    <- 'https://raw.githubusercontent.com/kwartler/teaching-datasets/refs/heads/main/nrc.csv'
-backupCSV <- 'lessons/data/airbnb_boston_reviews_3k.csv' # Wi-Fi backup: the 3,000 reviews we sample below
-backupNRC <- 'lessons/data/nrc.csv'
+backupCSV <- 'lessons/day2/data/airbnb_boston_reviews_3k.csv' # Wi-Fi backup: the 3,000 reviews we sample below
+backupNRC <- 'lessons/day2/data/nrc.csv'
 
 tmpZip <- tempfile(fileext = '.zip')
 gotZip <- tryCatch({
@@ -103,6 +103,7 @@ reviews <- reviews[!grepl('automated posting', reviews$comments), ]
 
 # A crude language filter: English reviews almost always contain "the" or "and"
 # \\b is a word boundary so "theme" or "band" do not count
+# In a multi-language setting you can use the library cld2 to get actual languages.
 english <- grepl('\\b(the|and)\\b', reviews$comments, ignore.case = TRUE)
 table(english)
 head(reviews$comments[!english], 3)
@@ -133,15 +134,15 @@ ggplot(scanDF, aes(x = pct, y = keyword, fill = ratingGroup)) +
   theme_gdocs() +
   labs(x = '% of reviews mentioning the keyword', y = '')
 
-### 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group
+### 3. SAMPLE & CLEAN: tm is slow, so we work with 1,500 reviews per group during class
 set.seed(1234)
 topIdx   <- sample(which(reviews$ratingGroup == 'top_rated'), 1500)
 lowerIdx <- sample(which(reviews$ratingGroup == 'lower_rated'), 1500)
 txt      <- reviews[c(topIdx, lowerIdx), ]
 table(txt$ratingGroup)
 
-# This sample is what lessons/data/airbnb_boston_reviews_3k.csv holds
-#write.csv(txt, 'lessons/data/airbnb_boston_reviews_3k.csv', row.names = FALSE)
+# This sample is what lessons/day2/data/airbnb_boston_reviews_3k.csv holds
+#write.csv(txt, 'lessons/day2/data/airbnb_boston_reviews_3k.csv', row.names = FALSE)
 
 # Substitutions before cleaning
 # Phones type curly apostrophes; make them straight so "it’s" matches the stop word "it's"
@@ -281,6 +282,7 @@ bing     <- get_sentiments('bing')
 bingSent <- inner_join(tidyText, bing, by = c('term' = 'word'))
 head(bingSent)
 
+# In a longer course you would account for length of documents not just frequency i.e. the density of the positive words within a passage.
 polarity <- aggregate(count ~ document + sentiment, bingSent, sum)
 polarity
 
@@ -291,7 +293,8 @@ negs$pctNegative <- round(negs$count / totals$count[match(negs$document, totals$
 negs
 
 # Which negative words drive the lower rated group?
-lowerNeg <- bingSent[bingSent$document == 'lower_rated' & bingSent$sentiment == 'negative', ]
+lowerNeg <- bingSent[bingSent$document == 'lower_rated' & 
+                       bingSent$sentiment == 'negative', ]
 head(lowerNeg[order(lowerNeg$count, decreasing = TRUE), ], 10)
 
 # Emotion with the NRC lexicon: 8 emotions plus positive and negative
@@ -315,7 +318,14 @@ tmp    <- prop.table(tmp, 2)
 plotDF <- data.frame(labels = nrcRadar[, 1], round(tmp * 100, 1), row.names = NULL)
 plotDF
 
-chartJSRadar(scores = plotDF, labelSize = 10, showLegend = TRUE)
+# Radar chart with echarts4r: one e_radar() per group, rings every 10%
+plotDF |>
+  e_charts(labels) |>
+  e_radar(top_rated, max = 40, name = 'Top rated') |>
+  e_radar(lower_rated, max = 40, name = 'Lower rated') |>
+  e_radar_opts(splitNumber = 4) |>
+  e_tooltip(trigger = 'item') |>
+  e_title('Share of emotion words by group (%)')
 
 # NEXT: the GEO brand activity uses these same steps on your LLM responses.
 # Your responses become txt$comments, your brand becomes a custom stop word,

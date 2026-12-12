@@ -18,7 +18,7 @@ modelResp <- GET('https://openrouter.ai/api/v1/models')
 status_code(modelResp) # 200 means OK
 
 # The server answers in JSON; fromJSON turns it into a data frame
-models <- fromJSON(content(modelResp, as = 'text', encoding = 'UTF-8'))$data
+models <- fromJSON(httr::content(modelResp, as = 'text', encoding = 'UTF-8'))$data
 nrow(models)
 
 # Prices are in USD per token; multiply to get USD per million tokens
@@ -53,7 +53,7 @@ resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
 status_code(resp) # 200 OK, 401 bad key, 402 out of credit, 429 too many requests
 
 # The response is nested JSON; content() turns it into an R list
-out <- content(resp)
+out <- httr::content(resp)
 names(out)
 out$choices[[1]]$message$content # the answer
 out$usage                        # tokens in and out, which is what you pay for
@@ -64,19 +64,19 @@ body$messages <- list(list(role = 'system', content = 'You are a cynical travel 
                       list(role = 'user',   content = 'In one sentence, what is Vienna known for?'))
 body$temperature <- 1.2
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
-content(resp)$choices[[1]]$message$content
+httr::content(resp)$choices[[1]]$message$content
 
 # Swap the model: same request, a different company's model
-body$model <- 'google/gemini-2.5-flash'
+body$model <- 'anthropic/claude-sonnet-5.5'
 resp <- POST(url, headers, body = toJSON(body, auto_unbox = TRUE))
-content(resp)$choices[[1]]$message$content
+httr::content(resp)$choices[[1]]$message$content
 
 ### 4. WRAP IT IN A FUNCTION: askLLM()
 askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 300,
+                   maxTokens   = 2000,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
 
   # Build the messages; the system message is optional
@@ -87,34 +87,48 @@ askLLM <- function(prompt,
                  list(role = 'user',   content = prompt))
   }
 
+  # reasoning: newer models "think" before answering; low effort keeps answers fast,
+  # and exclude = T returns only the answer, not the thinking
   body <- list(model       = model,
                messages    = msgs,
                temperature = temperature,
-               max_tokens  = maxTokens)
+               max_tokens  = maxTokens,
+               reasoning   = list(effort = 'low', exclude = T))
 
-  resp <- POST('https://openrouter.ai/api/v1/chat/completions',
-               add_headers(Authorization  = paste('Bearer', key),
-                           `Content-Type` = 'application/json'),
-               body = toJSON(body, auto_unbox = TRUE))
+  # RETRY() is httr's POST() with up to 3 tries, pausing longer each time.
+  # It retries busy or failed servers (rate limits, 500s) but stops at once on errors
+  # a retry cannot fix: bad request, bad key, no credits, wrong model id
+  resp <- RETRY('POST', 'https://openrouter.ai/api/v1/chat/completions',
+                add_headers(Authorization  = paste('Bearer', key),
+                            `Content-Type` = 'application/json'),
+                body         = toJSON(body, auto_unbox = TRUE),
+                times        = 3,
+                terminate_on = c(400, 401, 402, 403, 404))
 
   # Return the text when it worked, NA with a warning when it did not
   if (status_code(resp) == 200) {
-    answer <- content(resp)$choices[[1]]$message$content
+    answer <- httr::content(resp)$choices[[1]]$message$content
   } else {
     warning(paste('Status', status_code(resp), 'from', model, ':',
-                  content(resp)$error$message))
+                  httr::content(resp)$error$message))
     answer <- NA
   }
-  return(answer)
+  # A model can spend its whole token budget thinking and return no text
+  emptyAnswer <- is.null(answer) || length(answer) == 0 || nchar(answer) == 0
+  if (emptyAnswer) {
+    return(NA)
+  } else {
+    return(answer)
+  }
 }
 
-askLLM('Name three things Vienna is famous for.')
-askLLM('Name three things Vienna is famous for.', system = 'Answer like a pirate.')
+cat(askLLM('Name three things Vienna is famous for.'))
+cat(askLLM('Name three things Vienna is famous for.', system = 'Answer like a pirate.'))
 
-### 5. SAME QUESTION, MANY MODELS: the pattern behind the GEO activity
+### 5. Same question among models will have variation
 modelList <- c('openai/gpt-4o-mini',
-               'google/gemini-2.5-flash',
-               'mistralai/mistral-small-3.2-24b-instruct')
+               'google/gemini-4-hydrogen',
+               'qwen/qwen4-35b-a3b')
 question  <- 'What are the best running shoe brands for beginners?'
 
 results <- data.frame(model = modelList, answer = NA)
@@ -123,14 +137,13 @@ for (i in 1:length(modelList)) {
   results$answer[i] <- askLLM(question, model = modelList[i])
   Sys.sleep(0.5) # be polite to the server
 }
-results
+
+# Example one model
+results[1,1]
+cat(results[1,2])
 
 # Which models mention a brand at all?
 results$mentionsNike <- grepl('nike', results$answer, ignore.case = TRUE)
 results[, c('model', 'mentionsNike')]
-
-# Save the answers so you never pay for the same call twice
-dir.create('personalFiles', showWarnings = FALSE)
-saveRDS(results, 'personalFiles/openrouter_results.rds')
 
 # End

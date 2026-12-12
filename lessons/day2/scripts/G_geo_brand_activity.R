@@ -5,8 +5,6 @@
 #'          You pick a brand, ask 5 models 10 questions twice (100 calls),
 #'          then measure your brand's visibility with keyword scanning, bag of
 #'          words, and a second LLM acting as an analyst.
-#' Builds on: E_openrouter_basics.R (askLLM) and F_nlp_airbnb_bag_of_words.R
-#' Cost: roughly 200 short calls on cheap models, well under 1 USD
 
 # library & options
 library(httr)
@@ -28,7 +26,7 @@ askLLM <- function(prompt,
                    model       = 'openai/gpt-4o-mini',
                    system      = NULL,
                    temperature = 0.7,
-                   maxTokens   = 400,
+                   maxTokens   = 2000,
                    key         = Sys.getenv('OPENROUTER_API_KEY')) {
   if (is.null(system)) {
     msgs <- list(list(role = 'user', content = prompt))
@@ -36,22 +34,38 @@ askLLM <- function(prompt,
     msgs <- list(list(role = 'system', content = system),
                  list(role = 'user',   content = prompt))
   }
+  # reasoning: newer models "think" before answering; low effort keeps answers fast,
+  # and exclude = T returns only the answer, not the thinking, so it stays out of the text analysis
   body <- list(model       = model,
                messages    = msgs,
                temperature = temperature,
-               max_tokens  = maxTokens)
-  resp <- POST('https://openrouter.ai/api/v1/chat/completions',
-               add_headers(Authorization  = paste('Bearer', key),
-                           `Content-Type` = 'application/json'),
-               body = toJSON(body, auto_unbox = TRUE))
+               max_tokens  = maxTokens,
+               reasoning   = list(effort = 'low', exclude = T))
+  # RETRY() is httr's POST() with up to 3 tries, pausing longer each time.
+  # It retries busy or failed servers (rate limits, 500s) but stops at once on errors
+  # a retry cannot fix: bad request, bad key, no credits, wrong model id
+  resp <- RETRY('POST', 'https://openrouter.ai/api/v1/chat/completions',
+                add_headers(Authorization  = paste('Bearer', key),
+                            `Content-Type` = 'application/json'),
+                body         = toJSON(body, auto_unbox = TRUE),
+                times        = 3,
+                terminate_on = c(400, 401, 402, 403, 404))
+  # httr::content() not content(): library(tm) loads the NLP package, which has its own
+  # content() function and masks httr's. The :: tells R exactly which package to use
   if (status_code(resp) == 200) {
-    answer <- content(resp)$choices[[1]]$message$content
+    answer <- httr::content(resp)$choices[[1]]$message$content
   } else {
     warning(paste('Status', status_code(resp), 'from', model, ':',
-                  content(resp)$error$message))
+                  httr::content(resp)$error$message))
     answer <- NA
   }
-  return(answer)
+  # A model can spend its whole token budget thinking and return no text
+  emptyAnswer <- is.null(answer) || length(answer) == 0 || nchar(answer) == 0
+  if (emptyAnswer) {
+    return(NA)
+  } else {
+    return(answer)
+  }
 }
 
 # Lower case that returns NA instead of stopping on a strange character
@@ -95,6 +109,18 @@ firstBrand <- function(answer, brands){
   return(winner)
 }
 
+# Builds the analyst prompt: one answer, one brand, and the JSON keys to return
+judgePrompt <- function(answer, brand){
+  p <- paste0('Brand: ', brand, '\n',
+              'Text to analyze:\n"""', answer, '"""\n',
+              'Return JSON with these keys:\n',
+              'mentioned: true or false, is the brand named in the text\n',
+              'rank: the position of the brand among all brands named (1 = first), or null\n',
+              'sentiment: "positive", "neutral", "negative" or "not mentioned" toward the brand\n',
+              'attributes: up to 3 short phrases the text associates with the brand, or an empty list')
+  return(p)
+}
+
 ### 1. YOUR BRAND: change these three lines
 myBrand     <- 'Hoka'
 myCategory  <- 'running shoes'
@@ -122,17 +148,17 @@ questions <- data.frame(
 questions$questionID <- paste0('Q', 1:nrow(questions))
 questions
 
-# Five cheap models from different companies
-modelList <- c('openai/gpt-4o-mini',
-               'google/gemini-2.5-flash',
-               'mistralai/mistral-small-3.2-24b-instruct',
-               'meta-llama/llama-3.3-70b-instruct',
-               'deepseek/deepseek-chat')
+# Five models from different companies
+# https://openrouter.ai/models
+modelList <- c('openai/gpt-5.4',
+               'google/gemini-4-hydrogen',
+               'anthropic/claude-sonnet-5.5',
+               'deepseek/deepseek-v4.1-flash',
+               'qwen/qwen4-35b-a3b')
 
-# Check every model id is still offered; swap any that print FALSE using
-# the model list code in E_openrouter_basics.R
-liveModels <- fromJSON(content(GET('https://openrouter.ai/api/v1/models'),
-                               as = 'text', encoding = 'UTF-8'))$data$id
+# Check that the models are still offered
+liveModels <- httr::content(GET('https://openrouter.ai/api/v1/models'))
+liveModels <- sapply(liveModels$data, function(x) x$id)
 modelList %in% liveModels
 
 # Every combination of question, model and repeat: one row per call
@@ -144,40 +170,40 @@ calls <- merge(calls, questions, by = 'questionID')
 calls$answer <- NA
 nrow(calls) # 100
 
-### 3. COLLECT: 100 calls, saved as we go so a crash never costs you twice
-dir.create('personalFiles', showWarnings = FALSE)
-saveFile <- 'personalFiles/geo_responses.rds'
+### 3. COLLECT: 100 calls in a brand name folder
+geoDir <- paste0('personalFiles/GEO_responses_', make.names(myBrand))
+dir.create(geoDir, recursive = T, showWarnings = F)
+savePth <- file.path(geoDir, paste0(make.names(myBrand), '_geo_responses_'))
 
-# If you already started, pick up where you left off
-if (file.exists(saveFile)) {
-  calls <- readRDS(saveFile)
-} else {
-  saveRDS(calls, saveFile)
-}
-sum(is.na(calls$answer)) # calls still to make
-
+# Loop through the LLM calls, saving each answer as its own CSV
+allResponseList <- list()
 for (i in 1:nrow(calls)) {
-  if (is.na(calls$answer[i])) {
-    print(paste(i, 'of', nrow(calls), calls$model[i], calls$questionID[i]))
-    calls$answer[i] <- askLLM(calls$prompt[i], model = calls$model[i])
-    saveRDS(calls, saveFile)
-    Sys.sleep(0.5) # be polite to the server
+  print(paste(i, 'of', nrow(calls),
+              'model', calls$model[i], 'question', calls$questionID[i]))
+  x  <- askLLM(calls$prompt[i], model = calls$model[i])
+  df <- calls[i, ]
+  df$answer <- x
+  if (is.na(x)) {
+    print('No answer came back; this row is dropped below')
   } else {
-    next
+    write.csv(df, paste0(savePth, i, '.csv'), row.names = F)
   }
+  allResponseList[[i]] <- df
 }
 
-# Rows that still failed (rerun the loop above to retry them)
-sum(is.na(calls$answer))
-calls <- calls[!is.na(calls$answer), ]
+# Stack the 100 rows back into one data frame
+allResponseDF <- do.call(rbind, allResponseList)
+
+# ID and drop NA responses
+sum(is.na(allResponseDF$answer))
+allResponseDF <- allResponseDF[!is.na(allResponseDF$answer), ]
 
 # Read a few answers before measuring anything
-calls$answer[1]
-calls$answer[sample(1:nrow(calls), 1)]
+cat(allResponseDF$answer[1])
+cat(allResponseDF$answer[sample(1:nrow(allResponseDF), 1)])
 
-### 4. KEYWORD SCANNING: share of answers that mention each brand
-# Only unbranded questions count; a branded question names your brand for you
-unbranded <- calls[calls$type == 'unbranded', ]
+### 4. KEYWORD SCANNING: share of answers that mention each brand when not prompted
+unbranded <- allResponseDF[allResponseDF$type == 'unbranded', ]
 nrow(unbranded)
 
 visibility <- data.frame(brand = allBrands, mentionRate = NA)
@@ -189,20 +215,22 @@ visibility <- visibility[order(visibility$mentionRate, decreasing = TRUE), ]
 visibility
 
 visibility$isMine <- visibility$brand == myBrand
-ggplot(visibility, aes(x = mentionRate, y = reorder(brand, mentionRate), fill = isMine)) +
+ggplot(visibility, aes(x = mentionRate, 
+                       y = reorder(brand, mentionRate), 
+                       fill = isMine)) +
   geom_col() +
   scale_fill_manual(values = c('grey60', 'darkred'), guide = 'none') +
   theme_gdocs() +
   labs(x = '% of unbranded answers that mention the brand', y = '',
        title = 'AI visibility: who gets recommended?')
 
-# Your brand's mention rate by model: do some models know you better?
+# Anchor brand's mention rate by model, do some models show preference?
 unbranded$mine <- grepl(myBrand, unbranded$answer, ignore.case = TRUE)
-byModel <- aggregate(mine ~ model, data = unbranded, mean)
-byModel$mine <- round(byModel$mine * 100, 1)
+byModel        <- aggregate(mine ~ model, data = unbranded, mean)
+byModel$mine   <- round(byModel$mine * 100, 1)
 byModel[order(byModel$mine, decreasing = TRUE), ]
 
-# ...and by question: which shopping situations include you?
+# Now by question: which shopping situations include the anchor brand?
 byQuestion <- aggregate(mine ~ prompt, data = unbranded, mean)
 byQuestion$mine <- round(byQuestion$mine * 100, 1)
 byQuestion[order(byQuestion$mine, decreasing = TRUE), ]
@@ -216,11 +244,14 @@ sort(table(unbranded$firstNamed, useNA = 'ifany'), decreasing = TRUE)
 
 # Same question, same model, asked twice: did the answer change?
 repeatCheck <- aggregate(mine ~ questionID + model, data = unbranded, sum)
-table(repeatCheck$mine) # 1 means your brand showed up in only one of the two tries
+repeatCheck
+
+# Tally how often anchor brand is mentioned by model by question out of 2 changes.
+table(repeatCheck$mine) 
 
 ### 5. BAG OF WORDS: top words and a word cloud
 # Every answer that mentions your brand, branded and unbranded questions
-mineTxt <- calls[grepl(myBrand, calls$answer, ignore.case = TRUE), ]
+mineTxt <- allResponseDF[grepl(myBrand, allResponseDF$answer, ignore.case = TRUE), ]
 nrow(mineTxt)
 
 # LLM answers use markdown (**bold**, ### headers); strip the symbols
@@ -259,75 +290,64 @@ wordcloud(termFreq$word,
           random.order = FALSE,
           colors       = brewer.pal(8, 'Reds')[4:8])
 
-### 6. A SECOND LLM AS ANALYST: read every answer and score it
+### 6. LLM as a JUDGE: read every answer and score it
 # Keyword scanning cannot tell praise from criticism. Ask a model to read
 # each answer and return structured JSON we can count.
 judgeSystem <- 'You are a careful brand analyst. Reply with JSON only, no other text.'
-judgePrompt <- function(answer, brand){
-  p <- paste0('Brand: ', brand, '\n',
-              'Text to analyze:\n"""', answer, '"""\n',
-              'Return JSON with these keys:\n',
-              'mentioned: true or false, is the brand named in the text\n',
-              'rank: the position of the brand among all brands named (1 = first), or null\n',
-              'sentiment: "positive", "neutral", "negative" or "not mentioned" toward the brand\n',
-              'attributes: up to 3 short phrases the text associates with the brand, or an empty list')
-  return(p)
-}
-
-judgeFile <- 'personalFiles/geo_judged.rds'
-if (file.exists(judgeFile)) {
-  judged <- readRDS(judgeFile)
-} else {
-  judged <- calls[, c('questionID', 'type', 'model', 'repeatNum', 'answer')]
-  judged$mentioned  <- NA
-  judged$rank       <- NA
-  judged$sentiment  <- NA
-  judged$attributes <- NA
-}
-
-for (i in 1:nrow(judged)) {
-  if (is.na(judged$sentiment[i])) {
-    print(paste('Judging', i, 'of', nrow(judged)))
-    raw <- askLLM(judgePrompt(judged$answer[i], myBrand),
-                  model = 'openai/gpt-4o-mini', system = judgeSystem,
-                  temperature = 0, maxTokens = 200)
-    raw <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
-    parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
-    if (!is.null(parsed)) {
-      judged$mentioned[i]  <- isTRUE(parsed$mentioned)
-      judged$rank[i]       <- ifelse(is.null(parsed$rank), NA, parsed$rank)
-      judged$sentiment[i]  <- parsed$sentiment
-      judged$attributes[i] <- paste(unlist(parsed$attributes), collapse = '; ')
-    } else {
-      warning(paste('Could not read the JSON for row', i))
-    }
-    saveRDS(judged, judgeFile)
-    Sys.sleep(0.5)
+# The analyst reads every answer; each judgment is saved as its own CSV
+judgePth <- file.path(geoDir, paste0(make.names(myBrand), '_geo_judged_'))
+allJudgedList <- list()
+for (i in 1:nrow(allResponseDF)) {
+  print(paste('Judging', i, 'of', nrow(allResponseDF)))
+  raw <- askLLM(judgePrompt(allResponseDF$answer[i], myBrand),
+                model = 'openai/gpt-4o-mini', system = judgeSystem,
+                temperature = 0, maxTokens = 2000)
+  raw    <- gsub('```json|```', '', raw) # some models wrap JSON in code fences
+  parsed <- tryCatch(fromJSON(raw), error = function(e) NULL)
+  df <- allResponseDF[i, c('questionID', 'type', 'model', 'repeatNum', 'answer')]
+  if (!is.null(parsed) && !is.null(parsed$sentiment)) {
+    df$mentioned  <- isTRUE(parsed$mentioned)
+    df$rank       <- ifelse(is.null(parsed$rank), NA, parsed$rank)
+    df$sentiment  <- parsed$sentiment
+    df$attributes <- paste(unlist(parsed$attributes), collapse = '; ')
+    write.csv(df, paste0(judgePth, i, '.csv'), row.names = F)
   } else {
-    next
+    df$mentioned  <- NA
+    df$rank       <- NA
+    df$sentiment  <- NA
+    df$attributes <- NA
+    print('Could not read the JSON; this row is dropped below')
   }
+  allJudgedList[[i]] <- df
 }
+
+# Stack the judgments into one data frame, then drop rows the analyst could not read
+allJudgedDF <- do.call(rbind, allJudgedList)
+sum(is.na(allJudgedDF$sentiment))
+allJudgedDF <- allJudgedDF[!is.na(allJudgedDF$sentiment), ]
 
 # Sentiment toward your brand, by question type
-table(judged$type, judged$sentiment)
+table(allJudgedDF$type, allJudgedDF$sentiment)
 
 # Average rank when mentioned on unbranded questions (1 = named first)
-judgedUnbranded <- judged[judged$type == 'unbranded' & judged$mentioned %in% TRUE, ]
-mean(judgedUnbranded$rank, na.rm = TRUE)
+judgedUnbranded <- allJudgedDF[allJudgedDF$type == 'unbranded' &
+                                 allJudgedDF$mentioned %in% T, ]
+mean(judgedUnbranded$rank, na.rm = T)
 aggregate(rank ~ model, data = judgedUnbranded, mean)
 
 # What the models associate with your brand
-attrs <- unlist(strsplit(tolower(judged$attributes), '; '))
-attrs <- attrs[!is.na(attrs) & attrs != '']
-head(sort(table(attrs), decreasing = TRUE), 15)
+brandTerms <- unlist(strsplit(tolower(allJudgedDF$attributes), '; '))
+brandTerms <- brandTerms[!is.na(brandTerms) & brandTerms != '']
+head(sort(table(brandTerms), decreasing = T), 15)
 
 # Check the analyst: does it agree with keyword scanning?
-judged$keywordHit <- grepl(myBrand, judged$answer, ignore.case = TRUE)
-table(keyword = judged$keywordHit, llm = judged$mentioned)
+allJudgedDF$keywordHit <- grepl(myBrand, allJudgedDF$answer, ignore.case = T)
+table(keyword = allJudgedDF$keywordHit, llm = allJudgedDF$mentioned)
+
 # Read the disagreements. Who was wrong, the regex or the LLM?
-disagree <- which(judged$keywordHit != judged$mentioned)
+disagree <- which(allJudgedDF$keywordHit != allJudgedDF$mentioned)
 if (length(disagree) > 0) {
-  judged$answer[disagree[1]]
+  cat(allJudgedDF$answer[disagree[1]])
 } else {
   print('No disagreements')
 }
@@ -336,22 +356,22 @@ if (length(disagree) > 0) {
 myRate <- visibility$mentionRate[visibility$brand == myBrand]
 facts <- paste0(
   'Brand: ', myBrand, ' (', myCategory, ')\n',
-  'Mention rate on unbranded questions by brand (%): ',
+  'Mention rate on unbranded questions by brand (%): \n',
   paste(visibility$brand, visibility$mentionRate, sep = ' ', collapse = ', '), '\n',
-  myBrand, ' mention rate by model (%): ',
+  myBrand, ' mention rate by model (%): \n',
   paste(byModel$model, byModel$mine, sep = ' ', collapse = ', '), '\n',
   'Sentiment counts toward ', myBrand, ': ',
-  paste(names(table(judged$sentiment)), table(judged$sentiment), collapse = ', '), '\n',
-  'Top associated words: ', paste(head(termFreq$word, 15), collapse = ', '), '\n',
-  'Top attributes from the analyst model: ',
-  paste(names(head(sort(table(attrs), decreasing = TRUE), 8)), collapse = ', '), '\n')
+  paste(names(table(allJudgedDF$sentiment)), table(allJudgedDF$sentiment), collapse = ', '), '\n',
+  'Top associated words: \n', paste(head(termFreq$word, 15), collapse = ', '), '\n',
+  'Top attributes from the analyst model: \n',
+  paste(names(head(sort(table(brandTerms), decreasing = T), 8)), collapse = ', '), '\n')
 cat(facts)
 
 brief <- askLLM(paste0('Using only these facts, write a 150 word brief for the ',
                        myBrand, ' chief marketing officer on how AI assistants ',
                        'portray the brand and two actions to improve its visibility.\n\n',
                        facts),
-                model = 'google/gemini-2.5-flash', maxTokens = 600)
+                model = 'anthropic/claude-haiku-5.5', maxTokens = 2000)
 cat(brief)
 # Before you use it: does every number in the brief match the facts above?
 
